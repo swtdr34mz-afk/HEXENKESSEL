@@ -4,6 +4,11 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.1.2
+<!-- no-announce -->
+New: a Mac installer (.pkg). Double-click it and the VST3, the AU and the standalone app go into the right folders - no copying and no Terminal (xattr) step any more. The first time, macOS asks once: System Settings -> Privacy & Security -> Open Anyway. Under Customize you can leave parts out.
+Based on the installer Adrian Dantas (github.com/adriandantas) built for HYDRATE - thank you!
+
 ## 0.1.1
 - New toggle switches, photo-real: hex nut with turning marks, threaded bushing, polished chrome lever with a rounded head, a soft shadow - and a fifth larger
 - Hihats and cymbals: with the closed or open hat (crash or ride) selected, the section shows both voices' names, the selected one lit (the mark covered half the name)
