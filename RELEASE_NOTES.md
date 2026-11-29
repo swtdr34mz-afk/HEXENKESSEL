@@ -1,3 +1,4 @@
-HEXENKESSEL 0.1.0
+HEXENKESSEL 0.1.1
 
-The first release: a 10-voice analog-style drum machine after the HexDrums - two kicks, Machine, snare, clap, rimshot, hats, crash and ride, compressor and drive, and a sequencer with ratchets, odds, microtiming, per-track length, scale and direction, and song mode.
+- New toggle switches, photo-real: hex nut, threaded bushing, polished chrome lever, soft shadow - and a fifth larger
+- Hihats and cymbals: the selected voice's name no longer covers the section's name

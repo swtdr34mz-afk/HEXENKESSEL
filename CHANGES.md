@@ -4,6 +4,10 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.1.1
+- New toggle switches, photo-real: hex nut with turning marks, threaded bushing, polished chrome lever with a rounded head, a soft shadow - and a fifth larger
+- Hihats and cymbals: with the closed or open hat (crash or ride) selected, the section shows both voices' names, the selected one lit (the mark covered half the name)
+
 ## 0.1.0
 The first release. A 10-voice analog-style drum machine after the Erica Synths × Hexinverter HexDrums:
 - Bass Drum 1 (VCO kick: sine/square, sub, pitch envelope, click - from disco tom to gabber), BD 2 (twin-T kick), Machine (two membranes, noise, drones), Snare Drum, Clap (shift-register noise, its own reverb), Rimshot/Claves (filter with modulation), Hihats (fade / exclusive / independent), Crash and Ride (10 sample sets, made from scratch)
