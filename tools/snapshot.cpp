@@ -6,11 +6,26 @@
  *   HexenkesselShot out.png [scale] */
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "ui/Render.h"
 
 int main(int argc, char **argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
     juce::String out = argc > 1 ? argv[1] : "shot.png";
+    if (argc > 3 && juce::String(argv[3]) == "toggle") {
+        /* the toggle switch alone, large, in all its positions (for checking its look) */
+        const float sc = (float)std::atof(argv[2]);
+        juce::Image sheet(juce::Image::RGB, (int)(40 * sc * 3), (int)(54 * sc), true);
+        juce::Graphics g(sheet);
+        g.fillAll(juce::Colour(0xffcf9a22));
+        for (int i = 0; i < 3; ++i)
+            g.drawImageAt(dfui::renderToggle(sc, i, 3, i, juce::Colour(0xffcf9a22)), (int)(40 * sc * (float)i), 0);
+        juce::File f = juce::File::getCurrentWorkingDirectory().getChildFile(out);
+        f.deleteFile();
+        juce::FileOutputStream os(f);
+        juce::PNGImageFormat().writeImageToStream(sheet, os);
+        return 0;
+    }
     float scale = argc > 2 ? (float)std::atof(argv[2]) : 1.0f;
     HexenkesselProcessor proc;
     proc.setPlayConfigDetails(0, 2, 48000.0, 512);

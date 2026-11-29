@@ -4,6 +4,8 @@
 #include "Render.h"
 #include "BinaryData.h"
 #include <cmath>
+#include <map>
+#include <tuple>
 
 using namespace hk;
 using dfui::renderKnob;
@@ -220,9 +222,10 @@ struct Panel::Switch : juce::Component
     std::unique_ptr<juce::ParameterAttachment> att;
     int n, pos = 0;
     uint32_t seed;
+    static constexpr float SIZE = 1.2f;            /* (the traced switch drawn a fifth larger than modelled) */
     Switch(juce::RangedAudioParameter *p, int positions, float cx, float cy, uint32_t sd) : param(p), n(positions), seed(sd)
     {
-        setBounds(juce::Rectangle<float>(cx - 18.0f, cy - 24.0f, 36.0f, 48.0f).getSmallestIntegerContainer());
+        setBounds(juce::Rectangle<float>(cx - 24.0f, cy - 32.0f, 48.0f, 64.0f).getSmallestIntegerContainer());
         att = std::make_unique<juce::ParameterAttachment>(*param, [this](float v) {
             pos = juce::jlimit(0, n - 1, (int)std::lround(param->convertTo0to1(v) * (float)(n - 1)));
             repaint();
@@ -231,54 +234,21 @@ struct Panel::Switch : juce::Component
     }
     void paint(juce::Graphics &g) override
     {
+        /* the traced switch (Render.h): made once per position, variant and size, shared by all switches */
+        const float sc = juce::jmin(7.2f, physScale(g) * SIZE);
+        const int variant = (int)(seed % 3u);
+        auto &img = picture(sc, pos, n, variant);
         auto c = getLocalBounds().toFloat().getCentre();
-        const float jit = dfui::jitter(seed, 1) * 0.18f;
-        /* the nut's shadow, the washer, the hex nut (brushed, lit from the upper left) */
-        g.setColour(juce::Colours::black.withAlpha(0.28f));
-        g.fillEllipse(juce::Rectangle<float>(21.0f, 21.0f).withCentre(c.translated(1.4f, 2.2f)));
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xffd8d8d4), c.x - 9, c.y - 9, juce::Colour(0xff6c6b67), c.x + 9, c.y + 9, false));
-        g.fillEllipse(juce::Rectangle<float>(19.0f, 19.0f).withCentre(c));
-        juce::Path hex;
-        for (int i = 0; i < 6; ++i) {
-            float a = (float)i * 1.0472f + 0.26f + jit;
-            juce::Point<float> p(c.x + 7.6f * std::cos(a), c.y + 7.6f * std::sin(a));
-            i == 0 ? hex.startNewSubPath(p) : hex.lineTo(p);
-        }
-        hex.closeSubPath();
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff1f1ee), c.x - 7, c.y - 7, juce::Colour(0xff595854), c.x + 6, c.y + 7, false));
-        g.fillPath(hex);
-        g.setColour(juce::Colours::black.withAlpha(0.35f));
-        g.strokePath(hex, juce::PathStrokeType(0.6f));
-        g.setColour(juce::Colour(0xff2a2a28));
-        g.fillEllipse(juce::Rectangle<float>(6.4f, 6.4f).withCentre(c));
-        /* the lever: up, down, or straight up at you */
-        float dir = n == 3 ? (pos == 0 ? -1.0f : (pos == 1 ? 0.0f : 1.0f)) : (pos == 0 ? -1.0f : 1.0f);
-        juce::Point<float> tip(c.x + jit * 2.0f, c.y + dir * 15.0f);
-        if (dir != 0.0f) {
-            juce::Path lever;
-            lever.startNewSubPath(c.x - 2.6f, c.y);
-            lever.lineTo(tip.x - 3.4f, tip.y);
-            lever.lineTo(tip.x + 3.4f, tip.y);
-            lever.lineTo(c.x + 2.6f, c.y);
-            lever.closeSubPath();
-            g.setColour(juce::Colours::black.withAlpha(0.3f));
-            g.fillPath(lever, juce::AffineTransform::translation(2.5f, 3.5f));
-            g.setGradientFill(juce::ColourGradient(juce::Colour(0xff9a9995), c.x - 3.0f, c.y, juce::Colour(0xff4b4a47), c.x + 3.0f, c.y, false));
-            g.addTransform(juce::AffineTransform());
-            g.fillPath(lever);
-            g.setColour(juce::Colours::white.withAlpha(0.55f));
-            g.drawLine(c.x - 1.4f, c.y, tip.x - 2.0f, tip.y, 0.8f);
-        }
-        float br = dir == 0.0f ? 4.6f : 4.0f;
-        g.setColour(juce::Colours::black.withAlpha(0.3f));
-        g.fillEllipse(juce::Rectangle<float>(br * 2, br * 2).withCentre(tip.translated(dir == 0.0f ? 2.0f : 2.4f, dir == 0.0f ? 3.0f : 3.4f)));
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xfffbfbf8), tip.x - br * 0.5f, tip.y - br * 0.6f, juce::Colour(0xff55544f), tip.x + br, tip.y + br, true));
-        g.fillEllipse(juce::Rectangle<float>(br * 2, br * 2).withCentre(tip));
-        g.setColour(juce::Colours::white.withAlpha(0.9f));
-        g.fillEllipse(juce::Rectangle<float>(1.6f, 1.3f).withCentre(tip.translated(-br * 0.35f, -br * 0.4f)));
-        /* the lamp's glint on the far side */
-        g.setColour(juce::Colours::white.withAlpha(0.35f));
-        g.fillEllipse(juce::Rectangle<float>(1.2f, 1.0f).withCentre(tip.translated(br * 0.45f, -br * 0.5f)));
+        g.drawImage(img, juce::Rectangle<float>(40.0f * SIZE, 54.0f * SIZE).withCentre(c.translated(0.0f, 5.0f * SIZE)));
+    }
+    static const juce::Image &picture(float sc, int position, int positions, int variant)
+    {
+        static std::map<std::tuple<int, int, int, int>, juce::Image> cache;
+        auto key = std::make_tuple((int)std::lround(sc * 20.0f), position, positions, variant);
+        auto it = cache.find(key);
+        if (it == cache.end())
+            it = cache.emplace(key, dfui::renderToggle(sc, position, positions, variant, juce::Colour(0xffcf9a22))).first;
+        return it->second;
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
@@ -647,14 +617,14 @@ struct Panel::Header : juce::Component
         };
         if (inst2 < 0)
             draw(b, name, sel);
-        else {
-            /* the two voices of the section: the name split in its halves (CH | OH, CR | RD) */
+        else if (!sel && !sel2)
             text(g, name, b.getCentreX(), b.getCentreY() + 0.5f, 12.5f, YEL, true, b.getWidth());
+        else {
+            /* one of its two voices selected: the name gives way to both voices' names, the selected one lit */
             auto l = b.withWidth(b.getWidth() * 0.5f), r = l.withX(b.getCentreX());
-            if (sel)
-                draw(l, inst == I_CH ? "CH" : "CRASH", true);
-            if (sel2)
-                draw(r, inst2 == I_OH ? "OH" : "RIDE", true);
+            bool hats = inst == I_CH;
+            draw(l, hats ? "CLOSED" : "CRASH", sel);
+            draw(r, hats ? "OPEN" : "RIDE", sel2);
         }
     }
     void update()
@@ -1359,7 +1329,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
             ringAt(b.getCentre(), k->d * 0.5f, 0.32f);
         }
         for (auto *sw : switches)
-            ringAt(sw->getBounds().toFloat().getCentre(), 9.5f, 0.28f);
+            ringAt(sw->getBounds().toFloat().getCentre(), 7.6f * Switch::SIZE, 0.16f);
         auto seam = [&](juce::Rectangle<float> r, float strength) {
             for (int i = 0; i < 3; ++i) {
                 g.setColour(juce::Colour::fromFloatRGBA(0.16f, 0.1f, 0.03f, strength / (float)(i + 1)));
