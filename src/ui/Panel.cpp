@@ -647,14 +647,14 @@ struct Panel::Header : juce::Component
         };
         if (inst2 < 0)
             draw(b, name, sel);
-        else {
-            /* the two voices of the section: the name split in its halves (CH | OH, CR | RD) */
+        else if (!sel && !sel2)
             text(g, name, b.getCentreX(), b.getCentreY() + 0.5f, 12.5f, YEL, true, b.getWidth());
+        else {
+            /* one of its two voices selected: the name gives way to both voices' names, the selected one lit */
             auto l = b.withWidth(b.getWidth() * 0.5f), r = l.withX(b.getCentreX());
-            if (sel)
-                draw(l, inst == I_CH ? "CH" : "CRASH", true);
-            if (sel2)
-                draw(r, inst2 == I_OH ? "OH" : "RIDE", true);
+            bool hats = inst == I_CH;
+            draw(l, hats ? "CLOSED" : "CRASH", sel);
+            draw(r, hats ? "OPEN" : "RIDE", sel2);
         }
     }
     void update()
