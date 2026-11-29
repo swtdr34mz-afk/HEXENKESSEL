@@ -143,6 +143,14 @@ float jitter(uint32_t seed, int k) { return h01(k, 77, seed) * 2.0f - 1.0f; }
 float shadowMargin(float d) { return d * 0.32f + 4.0f; }
 
 /* ==================================================================================== the face === */
+FaceZones &faceZones()
+{
+    static FaceZones z;
+    return z;
+}
+
+static inline float sheenBlue(float spot, float glint, float smoothCoat) { return spot * (0.03f + 0.05f * glint * smoothCoat); }
+
 juce::Image renderFace(float w, float h, float sc, const std::vector<juce::Point<float>> &hot, juce::Rectangle<float> area)
 {
     if (area.isEmpty())
@@ -200,13 +208,21 @@ juce::Image renderFace(float w, float h, float sc, const std::vector<juce::Point
             }
             float diff = juce::jmax(0.0f, dot3(n, L));
             float light = 1.0f - 0.10f * (ux / w) - 0.14f * (uy / h);
-            /* the coat: a deep, dirty mustard yellow - never even: a slow mottle, sun-faded and darkened in patches */
+            /* the coat: a warm ochre yellow, and the night-blue fields (FaceZones: the names' band, the lower deck) -
+             * never even: a slow mottle, sun-faded in patches */
             float mottle = fbm(ux * 0.012f, uy * 0.012f, 404u, 3) - 0.5f;
             float fade = smooth(0.5f, 0.85f, fbm(ux * 0.005f + 3.0f, uy * 0.005f, 99u, 3));
-            float k = (0.80f + 0.22f * diff) * light * (1.0f + 0.07f * mottle);
-            r = (0.80f + 0.03f * fade) * k;
-            g = (0.565f + 0.04f * fade) * k;
-            b = (0.055f + 0.03f * fade) * k;
+            float k = (0.84f + 0.2f * diff) * light * (1.0f + 0.05f * mottle);
+            const auto &zn = faceZones();
+            /* yellow inside the field (its edges a hair soft: paint, not a cut), night blue everywhere else */
+            float inside = smooth(zn.x0 - 0.6f, zn.x0 + 0.6f, ux) * (1.0f - smooth(zn.x1 - 0.6f, zn.x1 + 0.6f, ux))
+                         * smooth(zn.y0 - 0.6f, zn.y0 + 0.6f, uy) * (1.0f - smooth(zn.y1 - 0.6f, zn.y1 + 0.6f, uy));
+            float dark = 1.0f - inside;
+            float yr = (0.90f + 0.03f * fade) * k, yg = (0.66f + 0.04f * fade) * k, yb = (0.12f + 0.04f * fade) * k;
+            float br = (0.085f + 0.05f * diff) * light, bg2 = (0.10f + 0.055f * diff) * light, bb = (0.15f + 0.08f * diff) * light;
+            r = yr + (br - yr) * dark;
+            g = yg + (bg2 - yg) * dark;
+            b = yb + (bb - yb) * dark;
             /* the lamp's reflection: a broad soft spot, dulled by the film of dirt, broken up where the coat is rough */
             float lx = (ux - lampX) / (0.30f * w), ly = (uy - lampY) / (0.28f * h);
             float spot = std::exp(-(lx * lx + ly * ly) * 1.5f);
@@ -219,14 +235,19 @@ juce::Image renderFace(float w, float h, float sc, const std::vector<juce::Point
             /* the dirt: a brown-grey film over all of it (thicker in patches), heavy in the corners and along the
              * edges, rubbed into where hands go; streaks where it was once wiped with a dirty cloth */
             float wear = wg.at(ux, uy);
-            float film = 0.05f + 0.07f * smooth(0.35f, 0.8f, fbm(ux * 0.02f + 7.0f, uy * 0.02f, 616u, 4));
-            float streak = 0.05f * smooth(0.55f, 0.85f, fbm(ux * 0.004f, uy * 0.05f + ux * 0.01f, 717u, 3));
-            float edgeDirt = 0.12f * (1.0f - smooth(0.0f, 30.0f, ed)) * (0.6f + 0.4f * fbm(ux * 0.1f, uy * 0.1f, 818u, 3));
-            float handDirt = wear * (0.05f + 0.08f * fbm(ux * 0.07f, uy * 0.07f, 55u, 3));
+            float film = 0.02f + 0.045f * smooth(0.35f, 0.8f, fbm(ux * 0.02f + 7.0f, uy * 0.02f, 616u, 4));
+            float streak = 0.03f * smooth(0.55f, 0.85f, fbm(ux * 0.004f, uy * 0.05f + ux * 0.01f, 717u, 3));
+            float edgeDirt = 0.09f * (1.0f - smooth(0.0f, 30.0f, ed)) * (0.6f + 0.4f * fbm(ux * 0.1f, uy * 0.1f, 818u, 3));
+            float handDirt = wear * (0.035f + 0.05f * fbm(ux * 0.07f, uy * 0.07f, 55u, 3));
             float grime = film + streak + edgeDirt + handDirt;
-            r += (0.24f - r) * grime;
-            g += (0.19f - g) * grime;
-            b += (0.11f - b) * grime;
+            /* (on the yellow the dirt darkens; on the dark blue it is a pale dusty film) */
+            r += ((0.24f + 0.08f * dark) - r) * grime * (1.0f - 0.55f * dark);
+            g += ((0.19f + 0.09f * dark) - g) * grime * (1.0f - 0.55f * dark);
+            b += ((0.11f + 0.12f * dark) - b) * grime * (1.0f - 0.55f * dark);
+            /* the blue's satin catches the lamp more: a cold sheen */
+            r += sheenBlue(spot, glint, smoothCoat) * dark * 0.8f;
+            g += sheenBlue(spot, glint, smoothCoat) * dark * 0.9f;
+            b += sheenBlue(spot, glint, smoothCoat) * dark * 1.2f;
             /* the coat worn through: small chips showing the dark metal (along the edges, by the controls) */
             float chipZone = juce::jmax(1.0f - smooth(0.0f, 14.0f, ed), wear * 0.8f);
             float chip = smooth(0.80f, 0.86f, fbm(ux * 0.5f + 31.0f, uy * 0.5f, 919u, 3)) * smooth(0.25f, 0.6f, chipZone);

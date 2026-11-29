@@ -11,6 +11,6 @@ The first release. A 10-voice analog-style drum machine after the Erica Synths Ã
 - The sequencer: 256 patterns, per track length, scale, direction and shuffle, master length; per step accent, ratchets 1-8, odds, microtiming; global accent, roll, mute/solo, tap and record, song mode with repeats; in sync with your DAW or on its own clock
 - 13 factory kits and your own (SAVE), the kit bar with back / next and the list, size A- / A+; the window keeps its size after closing
 - The section zoom: click a section's name, it comes up big and sharp; X or ESC goes back
-- The panel in a dark, dirty mustard yellow with black print, black-stained wooden cheeks, worn knobs, toggle switches, mechanical keys with LEDs, a 7-segment display
+- The panel in ochre yellow and night blue: the sound field yellow with black print, around it night blue with yellow print; black-stained wooden cheeks, worn knobs, toggle switches, mechanical keys with LEDs, a 7-segment display
 - MIDI notes 36-45, right-click any knob or switch for MIDI learn
 - VST3 for Windows, VST3/AU/Standalone for the Mac, VST3/LV2/Standalone for Linux

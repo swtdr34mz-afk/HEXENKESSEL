@@ -24,6 +24,9 @@ namespace
 {
 const juce::Colour INK(0xff17140e);           /* the print: black on the yellow */
 const juce::Colour INK_SOFT(0xff3b3424);      /* the second legends (SHIFT functions) */
+const juce::Colour YEL(0xffe2a62a);           /* the print on the night blue */
+const juce::Colour YEL_SOFT(0xffb08a3c);
+const juce::Colour NIGHT(0xff151a26);
 const juce::Colour LED_RED(0xffff3a1a), LED_AMBER(0xffffa11c);
 constexpr float KNOB_ARC = 2.618f;            /* +-150 degrees */
 
@@ -618,7 +621,7 @@ struct Panel::Encoder : juce::Component
 };
 
 /* ==================================================================================== the names === */
-/* a section's name: the voice selected shows black with yellow letters (a click on it zooms the section) */
+/* a section's name (yellow on the night-blue band): the voice selected shows yellow with dark letters (a click on it zooms the section) */
 struct Panel::Header : juce::Component
 {
     HexenkesselProcessor &proc;
@@ -637,16 +640,16 @@ struct Panel::Header : juce::Component
         auto b = getLocalBounds().toFloat();
         auto draw = [&](juce::Rectangle<float> r, const juce::String &s, bool on) {
             if (on) {
-                g.setColour(INK);
+                g.setColour(YEL);
                 g.fillRoundedRectangle(r.reduced(2.0f, 2.0f), 2.0f);
             }
-            text(g, s, r.getCentreX(), r.getCentreY() + 0.5f, 12.5f, on ? juce::Colour(0xffd29a14) : INK, true, r.getWidth());
+            text(g, s, r.getCentreX(), r.getCentreY() + 0.5f, 12.5f, on ? NIGHT : YEL, true, r.getWidth());
         };
         if (inst2 < 0)
             draw(b, name, sel);
         else {
             /* the two voices of the section: the name split in its halves (CH | OH, CR | RD) */
-            text(g, name, b.getCentreX(), b.getCentreY() + 0.5f, 12.5f, INK, true, b.getWidth());
+            text(g, name, b.getCentreX(), b.getCentreY() + 0.5f, 12.5f, YEL, true, b.getWidth());
             auto l = b.withWidth(b.getWidth() * 0.5f), r = l.withX(b.getCentreX());
             if (sel)
                 draw(l, inst == I_CH ? "CH" : "CRASH", true);
@@ -1187,6 +1190,12 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
         hot.push_back(k->getBounds().toFloat().getCentre());
     for (auto *b : buttons)
         hot.push_back(b->getBounds().toFloat().getCentre());
+    /* the coat: yellow inside the sections' frame, night blue around it (the names, the deck) */
+    auto &zn = dfui::faceZones();
+    zn.x0 = X0;
+    zn.y0 = TOP + 24.0f;
+    zn.x1 = X0 + CW * 18.0f;
+    zn.y1 = SECT_BOTTOM;
     juce::Image bg = dfui::renderFace((float)W, (float)H, sc, hot, area);
     dfui::addFingerprints(bg, sc, {{318, 540}, {612, 430}, {1060, 548}, {205, 352}, {980, 140}, {700, 355}, {1250, 430}, {470, 205},
                                    {150, 545}, {880, 552}, {1300, 470}, {420, 330}, {760, 128}, {1150, 260}}, 77u, area.getTopLeft());
@@ -1204,7 +1213,10 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
         g.drawLine(L0, SECT_BOTTOM, L1, SECT_BOTTOM, 1.3f);
         for (int i = 0; i <= 9; ++i) {
             float x = i < 9 ? X0 + CW * SECTIONS[i].c0 : L1;
-            g.drawLine(x, TOP, x, SECT_BOTTOM, 1.3f);
+            g.drawLine(x, TOP + 24.0f, x, SECT_BOTTOM, 1.3f);
+            g.setColour(YEL.withAlpha(0.7f));
+            g.drawLine(x, TOP + 3.0f, x, TOP + 21.0f, 1.1f);
+            g.setColour(INK);
         }
         /* the legends over the controls */
         for (const auto &c : CONTROLS) {
@@ -1239,24 +1251,25 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
         text(g, "GR", colX(17), ROW[2] - 23.0f, 8.8f, INK, true);
 
         /* the function row: its frames, the legends above each button (SHIFT's below) */
+        g.setColour(YEL);
         auto frame = [&](juce::Rectangle<float> r) { g.drawRoundedRectangle(r, 2.5f, 1.2f); };
         frame({40.0f, MID - 50.0f, 230.0f, 92.0f});
         frame({562.0f, MID - 28.0f, 186.0f, 62.0f});
         frame({776.0f, MID - 28.0f, 186.0f, 62.0f});
         frame({990.0f, MID - 28.0f, 186.0f, 62.0f});
         for (const auto &f : FNS) {
-            text(g, f.label, f.x, f.y - 9.5f, 8.2f, INK, true, 48.0f);
+            text(g, f.label, f.x, f.y - 9.5f, 8.2f, YEL, true, 48.0f);
             if (f.shiftLabel[0]) {
                 /* the SHIFT legends: in a box, as the second function printed */
                 auto r = juce::Rectangle<float>(40.0f, 8.0f).withCentre({f.x, f.y + 19.5f});
-                text(g, f.shiftLabel, r.getCentreX(), r.getCentreY(), 7.0f, INK_SOFT, true, 48.0f);
+                text(g, f.shiftLabel, r.getCentreX(), r.getCentreY(), 7.0f, YEL_SOFT, true, 48.0f);
             }
         }
         for (int i = 0; i < 4; ++i)
-            text(g, "BAR " + juce::String(i + 1), BAR_X0 + BAR_DX * (float)i, MID - 9.5f, 8.2f, INK, true, 48.0f);
-        text(g, "DATA", 482.0f, MID - 34.0f, 8.8f, INK, true);
-        text(g, "TEMPO / VALUE", 366.0f, MID - 34.0f, 8.2f, INK, true, 110.0f);
-        text(g, "VOLUME", 1318.0f, MID - 40.0f, 8.8f, INK, true);
+            text(g, "BAR " + juce::String(i + 1), BAR_X0 + BAR_DX * (float)i, MID - 9.5f, 8.2f, YEL, true, 48.0f);
+        text(g, "DATA", 482.0f, MID - 34.0f, 8.8f, YEL, true);
+        text(g, "TEMPO / VALUE", 366.0f, MID - 34.0f, 8.2f, YEL, true, 110.0f);
+        text(g, "VOLUME", 1318.0f, MID - 40.0f, 8.8f, YEL, true);
         for (int k = 0; k <= 10; ++k) {
             float a = ((float)k / 10.0f * 2.0f - 1.0f) * KNOB_ARC, r0 = 31.0f, r1 = r0 + (k % 5 == 0 ? 4.0f : 2.6f);
             g.drawLine(1318.0f + std::sin(a) * r0, MID + 4.0f - std::cos(a) * r0, 1318.0f + std::sin(a) * r1, MID + 4.0f - std::cos(a) * r1, 0.9f);
@@ -1267,32 +1280,33 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
         const char *TR[3] = {"START / STOP", "REC", "TAP TEMPO"};
         const char *TR2[3] = {"", "UNQUANT", ""};
         for (int i = 0; i < 3; ++i) {
-            text(g, TR[i], 70.0f + 54.0f * (float)i, KEYS_Y - 30.5f, 7.6f, INK, true, 62.0f);
+            text(g, TR[i], 70.0f + 54.0f * (float)i, KEYS_Y - 30.5f, 7.6f, YEL, true, 62.0f);
             if (TR2[i][0])
-                text(g, TR2[i], 70.0f + 54.0f * (float)i, KEYS_Y + 34.0f, 7.0f, INK_SOFT, true, 62.0f);
+                text(g, TR2[i], 70.0f + 54.0f * (float)i, KEYS_Y + 34.0f, 7.0f, YEL_SOFT, true, 62.0f);
         }
         frame({STEP_X0 - 36.0f, KEYS_Y - 38.0f, STEP_DX * 16.0f + 6.0f, 94.0f});
         for (int i = 0; i < 16; ++i) {
             float x = STEP_X0 + STEP_DX * (float)i;
-            text(g, juce::String(i + 1), x, KEYS_Y - 30.5f, 8.6f, INK, true, 30.0f);
+            text(g, juce::String(i + 1), x, KEYS_Y - 30.5f, 8.6f, YEL, true, 30.0f);
             if (i < NINST) {
                 auto r = juce::Rectangle<float>(48.0f, 11.0f).withCentre({x, KEYS_Y + 33.0f});
+                g.setColour(YEL);
                 g.fillRoundedRectangle(r, 1.5f);
-                text(g, INST_SHORT[i], x, KEYS_Y + 33.5f, 8.0f, juce::Colour(0xffcf9614), true, 48.0f);
+                text(g, INST_SHORT[i], x, KEYS_Y + 33.5f, 8.0f, NIGHT, true, 48.0f);
             }
             juce::String sub;
             if (i < NSCALE)
                 sub = SCALE_NAME[i];
             juce::String sub2 = i < NDIR ? DIR_NAME[i] : "";
             if (sub.isNotEmpty())
-                text(g, sub + (sub2.isNotEmpty() ? "  " + sub2 : ""), x, KEYS_Y + 43.5f, 6.6f, INK_SOFT, true, 64.0f);
+                text(g, sub + (sub2.isNotEmpty() ? "  " + sub2 : ""), x, KEYS_Y + 43.5f, 6.6f, YEL_SOFT, true, 64.0f);
             if (i >= 13)
-                text(g, i == 13 ? "ROLL 1/8" : i == 14 ? "1/16" : "1/32", x, KEYS_Y + 43.5f, 6.6f, INK_SOFT, true, 64.0f);
+                text(g, i == 13 ? "ROLL 1/8" : i == 14 ? "1/16" : "1/32", x, KEYS_Y + 43.5f, 6.6f, YEL_SOFT, true, 64.0f);
         }
 
         /* the maker and the name */
-        text(g, "swtdr34mz", 120.0f, H - 34.0f, 12.0f, INK, true, 200.0f);
-        text(g, "ANALOG-STYLE DRUM SYNTHESIZER", 140.0f, H - 20.0f, 6.4f, INK_SOFT, true, 240.0f);
+        text(g, "swtdr34mz", 120.0f, H - 34.0f, 12.0f, YEL, true, 200.0f);
+        text(g, "ANALOG-STYLE DRUM SYNTHESIZER", 140.0f, H - 20.0f, 6.4f, YEL_SOFT, true, 240.0f);
         {
             g.setFont(font(30.0f, true));
             juce::String a = "HEXEN", b = "KESSEL";
@@ -1300,7 +1314,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
             g.setFont(font(30.0f, false));
             float wb = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), b);
             float x = 1352.0f - wa - wb, y = H - 48.0f;
-            g.setColour(INK);
+            g.setColour(YEL);
             g.setFont(font(30.0f, true));
             g.drawText(a, juce::Rectangle<float>(x, y, wa + 2.0f, 36.0f), juce::Justification::centredLeft, false);
             g.setFont(font(30.0f, false));

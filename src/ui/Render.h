@@ -17,6 +17,11 @@ float shadowMargin(float d);
 constexpr float WOOD = 26.0f;   /* the wooden cheeks' width, in panel units */
 
 /* the panel's face (w x h units) into an RGB image of w*sc x h*sc; hot: where hands go */
+/* the yellow field (panel units); the coat around it is night blue */
+struct FaceZones {
+    float x0 = 0.0f, y0 = 0.0f, x1 = 1.0e9f, y1 = 1.0e9f;
+};
+FaceZones &faceZones();
 /* area: the part of it to make (empty: all of it) */
 juce::Image renderFace(float w, float h, float sc, const std::vector<juce::Point<float>> &hot, juce::Rectangle<float> area = {});
 /* grease on the light paint: a faint darker haze, its sheen where the lamp catches it */
