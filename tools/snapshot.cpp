@@ -1,0 +1,228 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (HEXENKESSEL) */
+/* A picture of the editor (a PNG), without a window: for checking the panel's drawing - and the plugin's basics on
+ * the way: it plays, its state is saved and loaded again, the panel's buttons do what they should, and a right click
+ * on every knob and switch changes nothing.
+ *   HexenkesselShot out.png [scale] */
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+
+int main(int argc, char **argv)
+{
+    juce::ScopedJuceInitialiser_GUI gui;
+    juce::String out = argc > 1 ? argv[1] : "shot.png";
+    float scale = argc > 2 ? (float)std::atof(argv[2]) : 1.0f;
+    HexenkesselProcessor proc;
+    proc.setPlayConfigDetails(0, 2, 48000.0, 512);
+    proc.prepareToPlay(48000.0, 512);
+    proc.setInternalPlay(true);
+    juce::AudioBuffer<float> buf(2, 512);
+    float peak = 0.0f;
+    for (int b = 0; b < 200; b++) {
+        juce::MidiBuffer m;
+        if (b == 3)
+            m.addEvent(juce::MidiMessage::noteOn(10, 36, (juce::uint8)120), 7);   /* BD1, accented */
+        buf.clear();
+        proc.processBlock(buf, m);
+        peak = juce::jmax(peak, buf.getMagnitude(0, 512));
+    }
+    juce::MemoryBlock st;
+    proc.getStateInformation(st);
+    proc.setStateInformation(st.getData(), (int)st.getSize());
+    std::printf("processed: peak %.3f, state %d bytes\n", peak, (int)st.getSize());
+    if (peak < 0.05f || peak > 1.0f)
+        return 1;
+    {
+        /* the state: a pattern edited, saved, loaded into a second plugin */
+        HexenkesselProcessor a;
+        auto p = a.patternCopy(37);
+        p.s[hk::I_CP][5].f = hk::S_ON | hk::S_ACC;
+        p.s[hk::I_CP][5].rep = 3;
+        p.s[hk::I_CP][5].odds = 9;
+        p.t[hk::I_CP].dir = hk::DIR_PP;
+        p.master = 24;
+        a.setPattern(37, p);
+        a.songAppend(37);
+        a.songSetRepeats(0, 4);
+        a.param(hk::P_RD_LOOP)->setValueNotifyingHost(0.0f);
+        juce::MemoryBlock mb;
+        a.getStateInformation(mb);
+        HexenkesselProcessor b;
+        b.param(hk::P_RD_LOOP)->setValueNotifyingHost(0.2886f);   /* (a switch left between its positions, as pluginval does) */
+        b.setStateInformation(mb.getData(), (int)mb.getSize());
+        bool sw = b.param(hk::P_RD_LOOP)->getValue() < 0.01f;
+        auto q = b.patternCopy(37);
+        auto sg = b.songCopy();
+        bool ok = sw && q.s[hk::I_CP][5].rep == 3 && q.s[hk::I_CP][5].odds == 9 && q.t[hk::I_CP].dir == hk::DIR_PP && q.master == 24
+                  && std::strcmp(b.patternCopy(0).name, "HEXENKESSEL") == 0 && sg.size() == 1 && sg[0].repeats == 4;
+        std::printf("state test: %s (%d bytes)\n", ok ? "passed" : "FAILED", (int)mb.getSize());
+        if (!ok)
+            return 1;
+    }
+    {
+        /* the panel's buttons, clicked as a player would (on a second plugin): what they should do, they do */
+        HexenkesselProcessor q;
+        q.setPlayConfigDetails(0, 2, 48000.0, 512);
+        q.prepareToPlay(48000.0, 512);
+        std::unique_ptr<juce::AudioProcessorEditor> qe(q.createEditor());
+        auto &panel = dynamic_cast<HexenkesselEditor *>(qe.get())->getPanel();
+        auto src = juce::Desktop::getInstance().getMainMouseSource();
+        auto click = [&](float x, float y) {
+            auto *c = panel.getComponentAt((int)x, (int)y);
+            if (c == nullptr) {
+                std::printf("nothing to click at %.0f,%.0f\n", x, y);
+                return;
+            }
+            auto pos = c->getLocalPoint(&panel, juce::Point<float>(x, y));
+            auto t = juce::Time::getCurrentTime();
+            juce::ModifierKeys left(juce::ModifierKeys::leftButtonModifier);
+            c->mouseDown(juce::MouseEvent(src, pos, left, 1.0f, 0, 0, 0, 0, c, c, t, pos, t, 1, false));
+            c->mouseUp(juce::MouseEvent(src, pos, juce::ModifierKeys(), 1.0f, 0, 0, 0, 0, c, c, t, pos, t, 1, false));
+            panel.poll();
+        };
+        auto key = [](int i) { return 306.0f + (float)i * 66.0f; };
+        const float KY = 478.0f, ROW1 = 374.0f, ROW2 = 414.0f, GRP = 400.0f;
+        int fails = 0;
+        auto check = [&](bool ok, const char *what) {
+            if (!ok) {
+                fails++;
+                std::printf("UI FAIL: %s\n", what);
+            }
+        };
+        panel.poll();
+        click(key(1), KY);                                        /* a step on BD1 */
+        check(q.patternCopy(0).s[hk::I_BD1][1].f & hk::S_ON, "a key sets a step");
+        click(62, ROW1);                                          /* SHIFT + key 4: the snare selected */
+        click(key(3), KY);
+        check(q.selInst.load() == hk::I_SD, "SHIFT + key 4 selects the snare");
+        click(663, 300);                                          /* a click in the CLAP's free space selects it */
+        check(q.selInst.load() == hk::I_CP, "a click in a section selects its voice");
+        click(108, ROW1);                                         /* LAST + key 12: 12 steps */
+        click(key(11), KY);
+        check(q.patternCopy(0).t[hk::I_CP].len == 12, "LAST + key 12");
+        click(62, ROW1);                                          /* SHIFT + LAST + key 8: master 8 */
+        click(108, ROW1);
+        click(key(7), KY);
+        check(q.patternCopy(0).master == 8, "SHIFT + LAST: the master length");
+        click(154, ROW1);                                         /* SCALE + key 7: 2 */
+        click(key(6), KY);
+        check(q.patternCopy(0).t[hk::I_CP].scale == 6, "SCALE + key 7");
+        click(200, ROW1);                                         /* DIR + key 3: ping-pong */
+        click(key(2), KY);
+        check(q.patternCopy(0).t[hk::I_CP].dir == hk::DIR_PP, "DIR + key 3");
+        click(846, GRP);                                          /* RATCHET, key 3 twice: 3 */
+        click(key(2), KY);
+        click(key(2), KY);
+        check(q.patternCopy(0).s[hk::I_CP][2].rep == 3, "RATCHET: the step's ratchets");
+        click(892, GRP);                                          /* ODDS, key 3: 1/8 */
+        click(key(2), KY);
+        check(q.patternCopy(0).s[hk::I_CP][2].odds == 1, "ODDS: the step's odds");
+        click(800, GRP);                                          /* ACCENT, key 5 */
+        click(key(4), KY);
+        check(q.patternCopy(0).s[hk::I_CP][4].f & hk::S_ACC, "ACCENT: the step's accent");
+        click(800, GRP);
+        click(108, ROW2);                                         /* MUTE + key 2 */
+        click(key(1), KY);
+        click(108, ROW2);
+        check(q.muteMask.load() == (1u << hk::I_BD2), "MUTE + key 2");
+        click(586, GRP);                                          /* PATTERN + key 5 */
+        click(key(4), KY);
+        check(hk::stepOf(hk::P_PATTERN, q.param(hk::P_PATTERN)->getValue()) == 4, "PATTERN + key 5");
+        click(678, GRP);                                          /* SONG: keys 1 and 3 */
+        click(key(0), KY);
+        click(key(2), KY);
+        auto sg = q.songCopy();
+        check(sg.size() == 2 && sg[0].pattern == 0 && sg[1].pattern == 2, "SONG: two parts");
+        click(678, GRP);
+        click(1060, GRP + 6);                                     /* BAR 2 */
+        check(q.bar.load() == 1, "BAR 2");
+        std::printf("button test: %s\n", fails ? "FAILED" : "all passed");
+        if (fails)
+            return 1;
+    }
+    {
+        /* the kits: one loaded sets its knobs; the project keeps which */
+        HexenkesselProcessor a;
+        a.setCurrentProgram(2);
+        bool set = std::fabs(a.param(hk::P_DRIVE_BLEND)->getValue() - 0.9f) < 0.01f;
+        juce::MemoryBlock mb;
+        a.getStateInformation(mb);
+        HexenkesselProcessor b;
+        b.setStateInformation(mb.getData(), (int)mb.getSize());
+        bool kept = b.getCurrentProgram() == 2 && !b.kitEdited() && b.getProgramName(2) == "GABBERHEXE";
+        a.param(hk::P_BD1_PITCH)->setValueNotifyingHost(0.9f);
+        std::printf("kit test: %s (%d kits)\n", set && kept && a.kitEdited() ? "passed" : "FAILED", a.getNumPrograms());
+        if (!(set && kept && a.kitEdited()))
+            return 1;
+    }
+    {
+        /* the section zoom: a section shown big, then back */
+        std::unique_ptr<juce::AudioProcessorEditor> e(proc.createEditor());
+        auto *he = dynamic_cast<HexenkesselEditor *>(e.get());
+        he->getZoom().zoomTo(2);
+        bool in = he->getZoom().zoomedSection() == 2 && he->getPanel().getTransform().mat00 > (float)e->getWidth() / hkui::Panel::W * 1.5f;
+        he->getZoom().zoomTo(-1);
+        std::printf("zoom test: %s (%d sections)\n", in && he->getZoom().zoomedSection() < 0 ? "passed" : "FAILED", (int)he->getZoom().getSections().size());
+        if (!in)
+            return 1;
+    }
+    {
+        /* the window's size: kept with the project */
+        HexenkesselProcessor a;
+        std::unique_ptr<juce::AudioProcessorEditor> ea(a.createEditor());
+        ea->setSize(1000, (int)std::lround(1000.0 * (hkui::Panel::H + hkui::Bar::H) / hkui::Panel::W));
+        juce::MemoryBlock mb;
+        a.getStateInformation(mb);
+        HexenkesselProcessor b;
+        b.setStateInformation(mb.getData(), (int)mb.getSize());
+        std::unique_ptr<juce::AudioProcessorEditor> eb(b.createEditor());
+        std::printf("window size kept: %d (want 1000)\n", eb->getWidth());
+        if (std::abs(eb->getWidth() - 1000) > 2)
+            return 1;
+    }
+    std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
+    auto *ded = dynamic_cast<HexenkesselEditor *>(ed.get());
+    ded->getPanel().poll();
+    {
+        /* every part right-clicked and right-dragged: nothing may change */
+        std::vector<float> before;
+        for (auto *p : proc.getParameters())
+            before.push_back(p->getValue());
+        auto src = juce::Desktop::getInstance().getMainMouseSource();
+        juce::ModifierKeys right(juce::ModifierKeys::rightButtonModifier);
+        int n = 0;
+        for (auto *k : ded->getPanel().getChildren()) {
+            auto pos = k->getLocalBounds().getCentre().toFloat();
+            auto t = juce::Time::getCurrentTime();
+            juce::MouseEvent down(src, pos, right, 1.0f, 0, 0, 0, 0, k, k, t, pos, t, 1, false);
+            juce::MouseEvent drag(src, pos.translated(0, -60), right, 1.0f, 0, 0, 0, 0, k, k, t, pos, t, 1, true);
+            k->mouseDown(down);
+            k->mouseDrag(drag);
+            k->mouseUp(drag);
+            n++;
+        }
+        int changed = 0;
+        auto ps = proc.getParameters();
+        for (int i = 0; i < ps.size(); i++)
+            if (ps[i]->getValue() != before[(size_t)i]) {
+                changed++;
+                std::printf("right click changed %s\n", ps[i]->getName(40).toRawUTF8());
+            }
+        std::printf("right-click test: %d parts, %d parameters changed\n", n, changed);
+        if (changed)
+            return 1;
+    }
+    ed->setSize(juce::roundToInt(hkui::Panel::W * scale), juce::roundToInt((hkui::Panel::H + hkui::Bar::H) * scale));
+    juce::Image img(juce::Image::RGB, ed->getWidth(), ed->getHeight(), true);
+    {
+        juce::Graphics g(img);
+        ed->paintEntireComponent(g, true);
+    }
+    juce::File f = juce::File::getCurrentWorkingDirectory().getChildFile(out);
+    f.deleteFile();
+    juce::FileOutputStream os(f);
+    juce::PNGImageFormat png;
+    png.writeImageToStream(img, os);
+    std::printf("%s: %d x %d\n", out.toRawUTF8(), img.getWidth(), img.getHeight());
+    return 0;
+}
