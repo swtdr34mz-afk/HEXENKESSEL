@@ -454,6 +454,9 @@ def explosion(base_img, src_full, t):
         c[..., 2] = np.clip(h * 3.0 - 2.0, 0, 1) * 220
         return c
     fire = ramp(heat)
+    # (a dying fire turns red, never a dim yellow: its green and blue go first)
+    fire[..., 1] *= life ** 1.3
+    fire[..., 2] *= life ** 2.5
     alpha = np.clip(heat * 2.2, 0, 1)[..., None]
     a = a * (1 - alpha) + fire * alpha + fire * 0.35 * alpha      # (additive glow on top)
     # the smoke: dark, rolling, thinning out
