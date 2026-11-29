@@ -311,10 +311,14 @@ def title_card(src, f, t):
         out[..., 2] = np.roll(out[..., 2], -s, axis=1)
     return out
 
+_boom_src = None
 def end_card(src, f, t):
-    bg = np.asarray(full(src)).astype(np.float32)
-    k = min(1.0, t / 10.0)
-    bg *= 1.0 - 0.7 * k
+    global _boom_src
+    if _boom_src is None:
+        _boom_src = full(src)           # (the panel as it was at the blast: what flies apart)
+    bg = explosion(full(src), _boom_src, t)
+    k = min(1.0, max(0.0, (t - 34) / 14.0))
+    bg *= 1.0 - 0.35 * k
     lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(lay)
     fb = font(FONT_BIG, 190)
@@ -329,8 +333,171 @@ def end_card(src, f, t):
     tb = d.textbbox((0, 0), line, font=fm)
     d.text(((W - tb[2]) // 2, 770), line, font=fm, fill=(200, 230, 240, 255))
     a = np.asarray(lay).astype(np.float32)
-    a[..., 3] *= min(1.0, t / 6.0)
+    a[..., 3] *= min(1.0, max(0.0, (t - 36) / 8.0))
     return over(bg, a)
+
+# ------------------------------------------------------------------------------------------------ the explosion
+# At the last hit the machine blows up: a white flash, a fireball rolling out of the panel's middle (white core,
+# yellow, orange, deep red, then smoke), a shock ring bending the picture, the panel's own parts - knobs, keys,
+# switches - torn out and flung away spinning, sparks, the frame shaking; the smoke clears onto the scorched panel.
+BOOM_BEAT = 120.0
+_noise = None
+def noise_tex():
+    global _noise
+    if _noise is None:
+        rng = np.random.default_rng(11)
+        acc = np.zeros((H, W), np.float32)
+        amp = 1.0
+        for oct_ in range(5):
+            n = 6 * 2 ** oct_
+            small = rng.random((n * 9 // 16 + 2, n + 2)).astype(np.float32)
+            big = np.asarray(Image.fromarray((small * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC)).astype(np.float32) / 255.0
+            acc += big * amp
+            amp *= 0.55
+        acc /= acc.max()
+        _noise = acc
+    return _noise
+
+_debris = None
+def debris_parts(src_full):
+    """pieces of the panel (as the full view shows it) to throw: the knobs' and keys' places, and random shards"""
+    global _debris
+    if _debris is not None:
+        return _debris
+    rng = np.random.default_rng(23)
+    pw = W - 40
+    ph = int(pw * PH / PW)
+    oy = (H - ph) // 2
+    k = pw / PW
+    pieces = []
+    # the knobs of the sections (4 rows x 18 columns) and the keys
+    for c in range(18):
+        for r_, ry in enumerate((108, 172, 236, 302)):
+            if rng.random() < 0.55:
+                cx = 20 + (40 + 1320 / 18 * (c + 0.5)) * k
+                cy = oy + (ry + 2) * k
+                pieces.append((cx, cy, 30 * k))
+    for i in range(16):
+        if rng.random() < 0.6:
+            pieces.append((20 + (306 + 66 * i) * k, oy + 478 * k, 50 * k))
+    for _ in range(26):
+        pieces.append((rng.uniform(100, W - 100), rng.uniform(oy + 20, oy + ph - 20), rng.uniform(20, 60)))
+    out = []
+    for (cx, cy, sz) in pieces:
+        box = (int(cx - sz / 2), int(cy - sz / 2), int(cx + sz / 2), int(cy + sz / 2))
+        im = src_full.crop(box).convert("RGBA")
+        dx, dy = cx - W / 2, cy - H / 2
+        dist = math.hypot(dx, dy) + 1
+        speed = rng.uniform(28, 70) * (1.4 - min(1.0, dist / 900))
+        out.append(dict(im=im, x=cx, y=cy, sz=sz, shard=len(out) >= len(pieces) - 26, vx=dx / dist * speed + rng.normal(0, 6),
+                        vy=dy / dist * speed - rng.uniform(4, 22), rot=rng.uniform(-25, 25), scale=rng.uniform(1.0, 1.6)))
+    _debris = out
+    return out
+
+def explosion(base_img, src_full, t):
+    """the frame at t frames after the blast, over base_img (the full panel)"""
+    a = np.asarray(base_img).astype(np.float32)
+    cx, cy = W / 2, H / 2 + 20
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    dx, dy = xx - cx, yy - cy
+    rr = np.sqrt(dx * dx + dy * dy)
+    nz = noise_tex()
+    # the shock ring: the picture pushed outward round it
+    ring_r = 40 + t * 70
+    if t < 22:
+        w = np.exp(-((rr - ring_r) / 38.0) ** 2) * (1 - t / 22)
+        push_ = (w * 42).astype(np.float32)
+        sx = np.clip(xx - dx / (rr + 1) * push_, 0, W - 1).astype(np.int32)
+        sy = np.clip(yy - dy / (rr + 1) * push_, 0, H - 1).astype(np.int32)
+        a = a[sy, sx]
+        a = a + (255 - a) * (w * 0.55)[..., None]
+    # the scorch left on the panel (grows, stays): black in the middle, soot streaks thrown outward
+    ang = np.arctan2(dy, dx)
+    streak = 0.55 + 0.45 * np.sin(ang * 23.0 + nz * 6.0) * np.sin(ang * 7.0 + 1.3)
+    reach = (260 + min(t, 30) * 22) * (0.75 + 0.45 * streak)
+    sc = np.clip(1.15 - rr / reach, 0, 1) ** 0.6 * (0.7 + 0.3 * nz)
+    sc *= min(1.0, t / 6.0)
+    a = a * (1 - 0.96 * sc)[..., None] + np.array((14, 10, 8), np.float32) * (0.96 * sc)[..., None]
+    # the holes: where the knobs and keys were torn out - black sockets, their rims glowing, then cooling
+    if t >= 2:
+        hole = Image.new("L", (W, H), 0)
+        rim = Image.new("L", (W, H), 0)
+        hd, rd2 = ImageDraw.Draw(hole), ImageDraw.Draw(rim)
+        for d in debris_parts(src_full):
+            if d.get("shard"):
+                continue
+            r0 = d["sz"] * 0.42
+            rd2.ellipse((d["x"] - r0 - 3, d["y"] - r0 - 3, d["x"] + r0 + 3, d["y"] + r0 + 3), fill=255)
+            hd.ellipse((d["x"] - r0, d["y"] - r0, d["x"] + r0, d["y"] + r0), fill=255)
+        hm = np.asarray(hole.filter(ImageFilter.GaussianBlur(1.2))).astype(np.float32)[..., None] / 255.0
+        rm = np.asarray(rim.filter(ImageFilter.GaussianBlur(3))).astype(np.float32)[..., None] / 255.0
+        glow = max(0.0, 1.0 - t / 60.0)
+        a = a * (1 - rm * 0.5) + np.array((255, 110, 20), np.float32) * (rm - hm).clip(0, 1) * glow * 0.9
+        a = a * (1 - hm) + np.array((6, 5, 4), np.float32) * hm
+    # embers glowing on along the scorch's edge, flickering
+    if t > 14:
+        band = np.clip(1 - np.abs(sc - 0.45) / 0.2, 0, 1)
+        flick = np.clip(np.roll(nz, int(t * 7), axis=0) * 1.6 - 0.75, 0, 1)
+        emb = band * flick * max(0.0, 1.0 - (t - 60) / 60.0)
+        a = a + np.array((255, 120, 25), np.float32) * (emb * 0.7)[..., None]
+    # the fireball: a ragged edge (noise), white core -> yellow -> orange -> red -> smoke
+    R = 90 + 640 * (1 - math.exp(-t / 7.0))
+    edge = rr / (R * (0.75 + 0.5 * nz))
+    life = max(0.0, 1.0 - t / 46.0)
+    heat = np.clip(1.15 - edge, 0, 1) * life
+    heat = heat * (0.75 + 0.5 * nz)
+    def ramp(h):
+        # (heat 0..1 -> fire colour)
+        c = np.zeros(h.shape + (3,), np.float32)
+        c[..., 0] = np.clip(h * 3.0, 0, 1) * 255
+        c[..., 1] = np.clip(h * 3.0 - 0.9, 0, 1) * 235
+        c[..., 2] = np.clip(h * 3.0 - 2.0, 0, 1) * 220
+        return c
+    fire = ramp(heat)
+    alpha = np.clip(heat * 2.2, 0, 1)[..., None]
+    a = a * (1 - alpha) + fire * alpha + fire * 0.35 * alpha      # (additive glow on top)
+    # the smoke: dark, rolling, thinning out
+    if t > 10:
+        sm = np.clip(1.25 - rr / (R * 1.15 * (0.7 + 0.6 * np.roll(nz, int(t * 3), axis=1))), 0, 1)
+        sm *= min(1.0, (t - 10) / 10.0) * max(0.0, 1.0 - (t - 30) / 40.0) * 0.85
+        a = a * (1 - sm[..., None]) + np.array((28, 24, 22), np.float32) * sm[..., None]
+    # the flash
+    if t < 4:
+        a = a + (255 - a) * (1.0 - t / 4.0) * 0.95
+    out = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    # the debris: the panel's parts flying, spinning, falling; glowing hot at first
+    g = 1.6
+    for d in debris_parts(src_full):
+        x = d["x"] + d["vx"] * t
+        y = d["y"] + d["vy"] * t + 0.5 * g * t * t
+        if x < -200 or x > W + 200 or y > H + 200:
+            continue
+        im = d["im"].rotate(d["rot"] * t, expand=True, resample=Image.BILINEAR)
+        sz = max(4, int(im.width * d["scale"]))
+        im = im.resize((sz, sz * im.height // max(1, im.width)))
+        out.paste(im, (int(x - im.width / 2), int(y - im.height / 2)), im)
+    # sparks: bright streaks flying out
+    if t < 30:
+        d2 = ImageDraw.Draw(out)
+        rng = np.random.default_rng(5)
+        for i in range(90):
+            ang = rng.uniform(0, 2 * math.pi)
+            sp = rng.uniform(30, 95)
+            r0 = sp * t
+            r1 = r0 - sp * 0.9
+            x0, y0 = cx + math.cos(ang) * r0, cy + math.sin(ang) * r0 + 0.8 * t * t
+            x1, y1 = cx + math.cos(ang) * r1, cy + math.sin(ang) * r1 + 0.8 * (t - 1) ** 2
+            fade = max(0.0, 1 - t / 30.0)
+            d2.line((x0, y0, x1, y1), fill=(255, int(200 * fade + 40), int(80 * fade)), width=3 if i % 3 else 5)
+    a = np.asarray(out).astype(np.float32)
+    # the shake
+    amt = max(0.0, 1.0 - t / 30.0) * 26
+    if amt > 0.5:
+        rng = np.random.default_rng(t + 77)
+        a = np.roll(np.roll(a, int(rng.normal(0, amt)), axis=0), int(rng.normal(0, amt)), axis=1)
+    if t < 6:
+        a = glitch(a, t, 1.0 - t / 6.0)
+    return a
 
 # ------------------------------------------------------------------------------------------------ a frame
 def frame(f):
@@ -407,6 +574,54 @@ def hud(a, f):
     a[H - 6:H - 2, :p] = a[H - 6:H - 2, :p] * 0.3 + np.array(CYAN, np.float32) * 0.7
     return a
 
+# ------------------------------------------------------------------------------------------------ the boom's sound
+def add_boom(src_wav, dst_wav):
+    """the explosion's sound mixed into the plugin's: the crack, the boom (a falling sine, driven), the rumble
+    (dark noise rolling off over seconds), the crackle of debris"""
+    import wave
+    w = wave.open(src_wav)
+    sr, nch, sw, n = w.getframerate(), w.getnchannels(), w.getsampwidth(), w.getnframes()
+    raw = np.frombuffer(w.readframes(n), np.uint8).reshape(-1, 3)
+    v = (raw[:, 0].astype(np.int32) | (raw[:, 1].astype(np.int32) << 8) | (raw[:, 2].astype(np.int32) << 16))
+    v = np.where(v >= 1 << 23, v - (1 << 24), v).astype(np.float32) / 8388607.0
+    x = v.reshape(-1, nch)
+    t0 = int(BOOM_BEAT * 60.0 / BPM * sr)
+    L = min(len(x) - t0, int(3.4 * sr))
+    t = np.arange(L) / sr
+    rng = np.random.default_rng(3)
+    crack = rng.normal(0, 1, L) * np.exp(-t / 0.025) * 1.4
+    f = 30 + 95 * np.exp(-t / 0.18)
+    boom = np.sin(2 * np.pi * np.cumsum(f) / sr) * np.exp(-t / 0.9) * 2.4
+    noise = rng.normal(0, 1, L)
+    # (a one-pole low pass, a few times: a dark rumble)
+    def lp(sig, fc):
+        a_ = math.exp(-2 * math.pi * fc / sr)
+        out = np.empty_like(sig)
+        z = 0.0
+        for i in range(len(sig)):
+            z = sig[i] + a_ * (z - sig[i])
+            out[i] = z
+        return out
+    rumble = lp(lp(noise, 180.0), 120.0) * 9.0 * np.exp(-t / 1.4) * (1 - np.exp(-t / 0.03))
+    crackle = np.zeros(L)
+    for _ in range(140):
+        i = int(rng.exponential(0.5) * sr)
+        if i < L - 200:
+            crackle[i:i + 200] += rng.normal(0, 1, 200) * np.exp(-np.arange(200) / 30.0) * 0.5 * math.exp(-i / sr / 1.2)
+    sig = np.tanh((crack + boom + rumble + crackle) * 1.3) * 0.9
+    for c in range(nch):
+        pan = 1.0 if c == 0 else 0.92
+        x[t0:t0 + L, c] = np.tanh(x[t0:t0 + L, c] * 0.6 + sig * pan)
+    out = wave.open(dst_wav, "wb")
+    out.setnchannels(nch)
+    out.setsampwidth(3)
+    out.setframerate(sr)
+    q = (np.clip(x.reshape(-1), -0.999, 0.999) * 8388607.0).astype(np.int32)
+    b = np.stack([(q & 255), ((q >> 8) & 255), ((q >> 16) & 255)], axis=1).astype(np.uint8).tobytes()
+    out.writeframes(b)
+    out.close()
+    return dst_wav
+
 # ------------------------------------------------------------------------------------------------ render
 def render_section(i, f0, f1, path):
     tmp = path + ".part.mp4"
@@ -451,7 +666,8 @@ if __name__ == "__main__":
             f.write("file '%s'\n" % os.path.abspath(p))
     video = os.path.join(work, "video.mp4")
     subprocess.check_call(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", os.path.join(work, "list.txt"), "-c", "copy", video])
-    # the sound: as the plugin played it, brought to YouTube's loudness
-    subprocess.check_call(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-i", os.path.join(FILM, "audio.wav"), "-map", "0:v", "-map", "1:a",
+    # the sound: as the plugin played it, the explosion on top, brought to YouTube's loudness
+    wav = add_boom(os.path.join(FILM, "audio.wav"), os.path.join(work, "audio_boom.wav"))
+    subprocess.check_call(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-i", wav, "-map", "0:v", "-map", "1:a",
                            "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.0:LRA=9", "-ar", "48000", "-c:a", "aac", "-b:a", "320k", "-shortest", OUT])
     print("done:", OUT)
