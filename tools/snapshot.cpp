@@ -44,13 +44,16 @@ int main(int argc, char **argv)
         a.setPattern(37, p);
         a.songAppend(37);
         a.songSetRepeats(0, 4);
+        a.param(hk::P_RD_LOOP)->setValueNotifyingHost(0.0f);
         juce::MemoryBlock mb;
         a.getStateInformation(mb);
         HexenkesselProcessor b;
+        b.param(hk::P_RD_LOOP)->setValueNotifyingHost(0.2886f);   /* (a switch left between its positions, as pluginval does) */
         b.setStateInformation(mb.getData(), (int)mb.getSize());
+        bool sw = b.param(hk::P_RD_LOOP)->getValue() < 0.01f;
         auto q = b.patternCopy(37);
         auto sg = b.songCopy();
-        bool ok = q.s[hk::I_CP][5].rep == 3 && q.s[hk::I_CP][5].odds == 9 && q.t[hk::I_CP].dir == hk::DIR_PP && q.master == 24
+        bool ok = sw && q.s[hk::I_CP][5].rep == 3 && q.s[hk::I_CP][5].odds == 9 && q.t[hk::I_CP].dir == hk::DIR_PP && q.master == 24
                   && std::strcmp(b.patternCopy(0).name, "HEXENKESSEL") == 0 && sg.size() == 1 && sg[0].repeats == 4;
         std::printf("state test: %s (%d bytes)\n", ok ? "passed" : "FAILED", (int)mb.getSize());
         if (!ok)

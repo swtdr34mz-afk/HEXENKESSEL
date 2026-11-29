@@ -523,6 +523,16 @@ void HexenkesselProcessor::setStateInformation(const void *data, int sizeInBytes
     int kit = xml->getIntAttribute("kit", 0);
     xml->removeAttribute("kit");
     apvts.replaceState(juce::ValueTree::fromXml(*xml));
+    /* every parameter set to the value the project saved - also where the tree did not change (a switch the host
+     * had left between its positions would otherwise stay there) */
+    for (int p = 0; p < NPARAM; ++p) {
+        auto node = apvts.state.getChildWithProperty("id", juce::String(PARAMS[p].id));
+        if (node.isValid() && node.hasProperty("value")) {
+            float v = params[p]->convertTo0to1((float)(double)node.getProperty("value"));
+            if (std::fabs(params[p]->getValue() - v) > 1e-6f)
+                params[p]->setValueNotifyingHost(v);
+        }
+    }
     /* the kit the project had (its knobs as the project saved them: edited or not) */
     currentKit = juce::jlimit(0, juce::jmax(0, getNumPrograms() - 1), kit);
     kitLoaded = kitOf(currentKit.load());
