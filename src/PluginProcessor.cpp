@@ -1,0 +1,531 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (HEXENKESSEL) */
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include "Presets.h"
+#include "Kits.h"
+
+using namespace hk;
+
+namespace
+{
+juce::String textOf(int p, float v)
+{
+    char b[32];
+    paramText(p, v, b, (int)sizeof b);
+    return b;
+}
+
+/* a pattern into a stream and back (the project's state, version 1) */
+void writePat(juce::OutputStream &o, const Pattern &p)
+{
+    o.writeByte((char)p.master);
+    o.writeString(p.name);
+    juce::uint64 g = 0;
+    for (int s = 0; s < MAXSTEP; ++s)
+        if (p.gacc[s])
+            g |= (juce::uint64)1 << s;
+    o.writeInt64((juce::int64)g);
+    for (int t = 0; t < NINST; ++t) {
+        o.writeByte((char)p.t[t].len);
+        o.writeByte((char)p.t[t].scale);
+        o.writeByte((char)p.t[t].dir);
+        o.writeByte((char)p.t[t].shuffle);
+        for (int s = 0; s < MAXSTEP; ++s) {
+            const Step &st = p.s[t][s];
+            o.writeByte((char)st.f);
+            o.writeByte((char)st.rep);
+            o.writeByte((char)st.odds);
+            o.writeByte((char)st.shift);
+        }
+    }
+}
+
+void readPat(juce::InputStream &in, Pattern &p)
+{
+    p.clear();
+    p.master = (uint8_t)juce::jlimit(1, MAXSTEP, (int)(uint8_t)in.readByte());
+    in.readString().copyToUTF8(p.name, sizeof(p.name));
+    auto g = (juce::uint64)in.readInt64();
+    for (int s = 0; s < MAXSTEP; ++s)
+        p.gacc[s] = ((g >> s) & 1u) != 0;
+    for (int t = 0; t < NINST; ++t) {
+        p.t[t].len = (uint8_t)juce::jlimit(1, MAXSTEP, (int)(uint8_t)in.readByte());
+        p.t[t].scale = (uint8_t)juce::jlimit(0, NSCALE - 1, (int)(uint8_t)in.readByte());
+        p.t[t].dir = (uint8_t)juce::jlimit(0, NDIR - 1, (int)(uint8_t)in.readByte());
+        p.t[t].shuffle = (uint8_t)juce::jlimit(0, 7, (int)(uint8_t)in.readByte());
+        for (int s = 0; s < MAXSTEP; ++s) {
+            Step &st = p.s[t][s];
+            st.f = (uint8_t)(in.readByte() & 3);
+            st.rep = (uint8_t)juce::jlimit(1, 8, (int)(uint8_t)in.readByte());
+            st.odds = (uint8_t)juce::jlimit(0, NODDS - 1, (int)(uint8_t)in.readByte());
+            st.shift = (int8_t)juce::jlimit(-50, 50, (int)(int8_t)in.readByte());
+        }
+    }
+}
+} // namespace
+
+juce::AudioProcessorValueTreeState::ParameterLayout HexenkesselProcessor::createLayout()
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+    for (int p = 0; p < NPARAM; ++p) {
+        const ParamDef &d = PARAMS[p];
+        juce::ParameterID id{d.id, 1};
+        switch (d.kind) {
+        case K_ONOFF:
+            layout.add(std::make_unique<juce::AudioParameterBool>(id, d.name, d.def >= 0.5f));
+            break;
+        case K_CHOICE: {
+            juce::StringArray c;
+            for (int i = 0; i < d.steps; ++i)
+                c.add(d.choices[i]);
+            layout.add(std::make_unique<juce::AudioParameterChoice>(id, d.name, c, stepOf(p, d.def)));
+            break;
+        }
+        case K_SET: {
+            juce::StringArray c;
+            for (int i = 0; i < d.steps; ++i)
+                c.add("Set " + juce::String(i + 1));
+            layout.add(std::make_unique<juce::AudioParameterChoice>(id, d.name, c, stepOf(p, d.def)));
+            break;
+        }
+        case K_PATTERN:
+            layout.add(std::make_unique<juce::AudioParameterInt>(id, d.name, 0, NPATTERN - 1, 0,
+                juce::AudioParameterIntAttributes().withStringFromValueFunction([](int v, int) {
+                    return juce::String(v / 16 + 1) + "-" + juce::String(v % 16 + 1).paddedLeft('0', 2);
+                })));
+            break;
+        case K_PCT:
+        case K_BIPOLAR:
+        case K_SWING:
+        case K_BPM:
+        case K_DB:
+            layout.add(std::make_unique<juce::AudioParameterFloat>(id, d.name, juce::NormalisableRange<float>(0.0f, 1.0f),
+                d.def, juce::AudioParameterFloatAttributes().withStringFromValueFunction([p](float v, int) { return textOf(p, v); })));
+            break;
+        }
+    }
+    return layout;
+}
+
+HexenkesselProcessor::HexenkesselProcessor()
+    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts(*this, nullptr, "HEXENKESSEL", createLayout()), engine(std::make_unique<Engine>())
+{
+    for (int p = 0; p < NPARAM; ++p)
+        params[p] = apvts.getParameter(PARAMS[p].id);
+    for (auto &s : stepNow)
+        s.store(-1);
+    for (auto &m : meter)
+        m.store(0.0f);
+    engine->prepare(48000.0f);
+    loadFactoryPatterns(engine->patterns);
+    for (int i = 0; i < NPATTERN; ++i)
+        saved[(size_t)i] = engine->patterns[i];
+    loadUserKits();
+    kitLoaded = kitOf(0);
+}
+
+/* ------------------------------------------------------------------------------------------ the kits */
+int HexenkesselProcessor::getNumPrograms() { return NKITS + (int)userKits.size(); }
+
+std::vector<float> HexenkesselProcessor::kitOf(int index) const
+{
+    std::vector<float> v((size_t)NKITPARAM);
+    if (index >= NKITS && index - NKITS < (int)userKits.size())
+        v = userKits[(size_t)(index - NKITS)].v;
+    else
+        kitValues(index, v.data());
+    v.resize((size_t)NKITPARAM, 0.0f);
+    return v;
+}
+
+void HexenkesselProcessor::setCurrentProgram(int index)
+{
+    if (index < 0 || index >= getNumPrograms())
+        return;
+    currentKit = index;
+    kitLoaded = kitOf(index);
+    for (int p = 0; p < NKITPARAM; ++p)
+        params[p]->setValueNotifyingHost(kitLoaded[(size_t)p]);
+}
+
+const juce::String HexenkesselProcessor::getProgramName(int index)
+{
+    if (index >= 0 && index < NKITS)
+        return KITS[index].name;
+    if (index >= NKITS && index - NKITS < (int)userKits.size())
+        return userKits[(size_t)(index - NKITS)].name;
+    return {};
+}
+
+bool HexenkesselProcessor::kitEdited()
+{
+    if ((int)kitLoaded.size() != NKITPARAM)
+        return false;
+    for (int p = 0; p < NKITPARAM; ++p)
+        if (std::fabs(params[p]->getValue() - kitLoaded[(size_t)p]) > 0.002f)
+            return true;
+    return false;
+}
+
+juce::File HexenkesselProcessor::kitFolder()
+{
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("HEXENKESSEL").getChildFile("Kits");
+}
+
+void HexenkesselProcessor::loadUserKits()
+{
+    userKits.clear();
+    auto files = kitFolder().findChildFiles(juce::File::findFiles, false, "*.hexkit");
+    files.sort();
+    for (auto &f : files) {
+        std::unique_ptr<juce::XmlElement> x(juce::XmlDocument::parse(f));
+        if (!x || !x->hasTagName("HEXENKESSEL_KIT"))
+            continue;
+        UserKit k;
+        k.name = x->getStringAttribute("name", f.getFileNameWithoutExtension());
+        k.v.resize((size_t)NKITPARAM);
+        for (int p = 0; p < NKITPARAM; ++p)
+            k.v[(size_t)p] = (float)juce::jlimit(0.0, 1.0, x->getDoubleAttribute(PARAMS[p].id, PARAMS[p].def));
+        userKits.push_back(std::move(k));
+    }
+}
+
+int HexenkesselProcessor::saveKit(const juce::String &name)
+{
+    auto n = name.trim().isEmpty() ? juce::String("MY KIT") : name.trim().substring(0, 24);
+    juce::XmlElement x("HEXENKESSEL_KIT");
+    x.setAttribute("name", n);
+    for (int p = 0; p < NKITPARAM; ++p)
+        x.setAttribute(PARAMS[p].id, (double)params[p]->getValue());
+    auto dir = kitFolder();
+    if (!dir.createDirectory())
+        return -1;
+    auto f = dir.getChildFile(juce::File::createLegalFileName(n) + ".hexkit");
+    if (!x.writeTo(f))
+        return -1;
+    loadUserKits();
+    for (int i = 0; i < (int)userKits.size(); ++i)
+        if (userKits[(size_t)i].name == n) {
+            currentKit = NKITS + i;
+            kitLoaded = userKits[(size_t)i].v;
+            updateHostDisplay(ChangeDetails().withProgramChanged(true));
+            return NKITS + i;
+        }
+    return -1;
+}
+
+void HexenkesselProcessor::songAppend(int pattern)
+{
+    const juce::SpinLock::ScopedLockType l(patLock);
+    if ((int)song.size() < 16)
+        song.push_back({juce::jlimit(0, NPATTERN - 1, pattern), 1});
+}
+
+void HexenkesselProcessor::songClear()
+{
+    const juce::SpinLock::ScopedLockType l(patLock);
+    song.clear();
+}
+
+void HexenkesselProcessor::songSetRepeats(int part, int repeats)
+{
+    const juce::SpinLock::ScopedLockType l(patLock);
+    if (part >= 0 && part < (int)song.size())
+        song[(size_t)part].repeats = juce::jlimit(1, 9, repeats);
+}
+
+std::vector<HexenkesselProcessor::Part> HexenkesselProcessor::songCopy() const
+{
+    const juce::SpinLock::ScopedLockType l(patLock);
+    return song;
+}
+
+void HexenkesselProcessor::writePattern(int i)
+{
+    const juce::SpinLock::ScopedLockType l(patLock);
+    i = juce::jlimit(0, NPATTERN - 1, i);
+    saved[(size_t)i] = engine->patterns[i];
+}
+
+void HexenkesselProcessor::reloadPattern(int i)
+{
+    const juce::SpinLock::ScopedLockType l(patLock);
+    i = juce::jlimit(0, NPATTERN - 1, i);
+    engine->patterns[i] = saved[(size_t)i];
+}
+
+uint32_t HexenkesselProcessor::silenced() const
+{
+    uint32_t m = muteMask.load();
+    if (soloMask.load())
+        m |= ~soloMask.load() & ((1u << NINST) - 1u);
+    return m;
+}
+
+bool HexenkesselProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
+{
+    auto o = layouts.getMainOutputChannelSet();
+    return o == juce::AudioChannelSet::stereo() || o == juce::AudioChannelSet::mono();
+}
+
+void HexenkesselProcessor::prepareToPlay(double sampleRate, int)
+{
+    const juce::SpinLock::ScopedLockType l(patLock);
+    engine->prepare((float)sampleRate);          /* (the patterns stay) */
+    internalPpq = 0.0;
+}
+
+Pattern HexenkesselProcessor::patternCopy(int i) const
+{
+    const juce::SpinLock::ScopedLockType l(patLock);
+    return engine->patterns[juce::jlimit(0, NPATTERN - 1, i)];
+}
+
+void HexenkesselProcessor::setPattern(int i, const Pattern &p)
+{
+    const juce::SpinLock::ScopedLockType l(patLock);
+    engine->patterns[juce::jlimit(0, NPATTERN - 1, i)] = p;
+}
+
+void HexenkesselProcessor::hit(int inst, float vel, bool accent)
+{
+    int a, n, b, m;
+    hitFifo.prepareToWrite(1, a, n, b, m);
+    if (n > 0) {
+        hits[(size_t)a] = {inst, vel, accent};
+        hitFifo.finishedWrite(1);
+    }
+}
+
+void HexenkesselProcessor::handleMidi(const juce::MidiMessage &m)
+{
+    if (m.isNoteOff()) {
+        for (int i = 0; i < NINST; ++i)
+            if (m.getNoteNumber() == INST_NOTE[i])
+                heldNotes &= ~(1u << i);
+        return;
+    }
+    if (!m.isNoteOn())
+        return;
+    for (int i = 0; i < NINST; ++i)
+        if (m.getNoteNumber() == INST_NOTE[i]) {
+            Hit h;
+            int v = m.getVelocity();
+            h.vel = (float)v / 127.0f;
+            h.accent = v >= 100;
+            engine->play(i, h);
+            heldNotes |= 1u << i;
+            midiSeen = juce::Time::getMillisecondCounter() + 120;
+            if (recording.load())
+                engine->record(i, h, blockPpq, !unquantized.load());
+        }
+}
+
+void HexenkesselProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    const int n = buffer.getNumSamples();
+    Engine &e = *engine;
+    for (int p = 0; p < NPARAM; ++p)
+        e.setParam(p, params[p]->getValue());
+
+    /* the clock: the host's while it plays; else the panel's own (the host's tempo if it has one) */
+    Transport t;
+    double bpm = bpmOf(params[P_TEMPO]->getValue());
+    bool hostPlay = false;
+    double hostPpq = 0.0;
+    if (auto *ph = getPlayHead())
+        if (auto pos = ph->getPosition()) {
+            if (auto b = pos->getBpm())
+                if (wrapperType != wrapperType_Standalone)
+                    bpm = *b;
+            hostPlay = pos->getIsPlaying();
+            if (auto q = pos->getPpqPosition())
+                hostPpq = *q;
+        }
+    if (wrapperType == wrapperType_Standalone || !followHost.load())
+        hostPlay = false;
+    if (hostPlay) {
+        t.playing = true;
+        t.ppq = hostPpq;
+        internalPlay.store(false);
+    } else if (internalPlay.load()) {
+        if (!engineWasInternal)
+            internalPpq = 0.0;
+        t.playing = true;
+        t.ppq = internalPpq;
+    }
+    engineWasInternal = !hostPlay && internalPlay.load();
+    t.bpm = bpm;
+    hostPlaying.store(hostPlay);
+
+    /* the panel's live controls */
+    {
+        Live &lv = e.live;
+        lv.mute = silenced();
+        static const float ROLL_BEATS[3] = {0.5f, 0.25f, 0.125f};
+        lv.roll = rollOn.load() ? (rollMask.load() | heldNotes) : 0u;
+        lv.rollBeats = ROLL_BEATS[juce::jlimit(0, 2, rollRate.load())];
+        lv.rec = recording.load();
+        const juce::SpinLock::ScopedTryLockType l(patLock);
+        if (l.isLocked()) {
+            lv.songOn = songMode.load() && !song.empty();
+            lv.songLen = (int)song.size();
+            lv.songStop = songStop.load();
+            for (size_t i = 0; i < song.size() && i < 16; ++i) {
+                lv.songPat[i] = song[i].pattern;
+                lv.songRep[i] = song[i].repeats;
+            }
+        }
+    }
+    float *L = buffer.getWritePointer(0);
+    float *R = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
+    const double spb = t.bpm / 60.0 / getSampleRate();
+    const juce::SpinLock::ScopedTryLockType lock(patLock);
+    if (!lock.isLocked()) {
+        /* the panel is writing a pattern this instant: this block plays nothing new from the sequencer */
+        Transport idle;
+        e.process(L, R, n, idle);
+    } else {
+        blockPpq = t.ppq;
+        {
+            int a, cnt, b, m2;
+            hitFifo.prepareToRead(hitFifo.getNumReady(), a, cnt, b, m2);
+            auto playKey = [&](const KeyHit &k) {
+                Hit h;
+                h.vel = k.vel;
+                h.accent = k.accent;
+                e.play(k.inst, h);
+                if (recording.load() && !e.live.roll)
+                    e.record(k.inst, h, t.ppq, !unquantized.load());
+            };
+            for (int i = 0; i < cnt; ++i)
+                playKey(hits[(size_t)(a + i)]);
+            for (int i = 0; i < m2; ++i)
+                playKey(hits[(size_t)(b + i)]);
+            hitFifo.finishedRead(cnt + m2);
+        }
+        int at = 0;
+        for (const auto meta : midi) {
+            int pos = juce::jlimit(0, n, meta.samplePosition);
+            if (pos > at) {
+                Transport seg = t;
+                seg.ppq = t.ppq + at * spb;
+                e.process(L + at, R ? R + at : nullptr, pos - at, seg);
+                at = pos;
+            }
+            blockPpq = t.ppq + at * spb;
+            handleMidi(meta.getMessage());
+        }
+        if (at < n) {
+            Transport seg = t;
+            seg.ppq = t.ppq + at * spb;
+            e.process(L + at, R ? R + at : nullptr, n - at, seg);
+        }
+    }
+    if (t.playing && !hostPlay)
+        internalPpq += n * spb;
+    /* the song's end with STOP: the panel's own clock stops */
+    if (e.songEnded.exchange(false) && !hostPlay)
+        internalPlay.store(false);
+    for (int c = 2; c < buffer.getNumChannels(); ++c)
+        buffer.clear(c, 0, n);
+    for (int i = 0; i < NINST; ++i) {
+        stepNow[i].store(e.stepNow[i].load());
+        meter[i].store(e.meter[i].load());
+    }
+    masterNow.store(e.masterNow.load());
+    patternNow.store(e.activePattern());
+    songPartNow.store(e.songPart());
+    reduction.store(e.reduction.load());
+}
+
+void HexenkesselProcessor::getStateInformation(juce::MemoryBlock &destData)
+{
+    auto state = apvts.copyState();
+    std::unique_ptr<juce::XmlElement> xml(state.createXml());
+    /* the patterns: only those not empty, each with its number */
+    juce::MemoryOutputStream pats;
+    pats.writeInt(1);
+    {
+        const juce::SpinLock::ScopedLockType l(patLock);
+        int cnt = 0;
+        for (int i = 0; i < NPATTERN; ++i)
+            cnt += engine->patterns[i].empty() && engine->patterns[i].name[0] == 0 ? 0 : 1;
+        pats.writeInt(cnt);
+        for (int i = 0; i < NPATTERN; ++i)
+            if (!(engine->patterns[i].empty() && engine->patterns[i].name[0] == 0)) {
+                pats.writeShort((short)i);
+                writePat(pats, engine->patterns[i]);
+            }
+    }
+    xml->setAttribute("patterns", pats.getMemoryBlock().toBase64Encoding());
+    juce::StringArray sg;
+    for (auto &p : songCopy())
+        sg.add(juce::String(p.pattern) + "x" + juce::String(p.repeats));
+    xml->setAttribute("song", sg.joinIntoString(","));
+    xml->setAttribute("songStop", songStop.load());
+    xml->setAttribute("kit", currentKit.load());
+    xml->setAttribute("uiScale", (double)uiScale.load());
+    xml->setAttribute("uiScaleSet", uiScaleSet.load());
+    copyXmlToBinary(*xml, destData);
+}
+
+void HexenkesselProcessor::setStateInformation(const void *data, int sizeInBytes)
+{
+    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, sizeInBytes));
+    if (!xml || !xml->hasTagName(apvts.state.getType()))
+        return;
+    juce::MemoryBlock mb;
+    if (mb.fromBase64Encoding(xml->getStringAttribute("patterns"))) {
+        juce::MemoryInputStream in(mb, false);
+        if (in.readInt() == 1) {
+            std::vector<Pattern> ps((size_t)NPATTERN);
+            int cnt = juce::jlimit(0, NPATTERN, in.readInt());
+            bool ok = true;
+            for (int k = 0; k < cnt && ok; ++k) {
+                int i = (int)in.readShort();
+                if (i < 0 || i >= NPATTERN || in.isExhausted())
+                    ok = false;
+                else
+                    readPat(in, ps[(size_t)i]);
+            }
+            if (ok) {
+                const juce::SpinLock::ScopedLockType l(patLock);
+                for (int i = 0; i < NPATTERN; ++i)
+                    engine->patterns[i] = saved[(size_t)i] = ps[(size_t)i];
+            }
+        }
+    }
+    xml->removeAttribute("patterns");
+    {
+        juce::StringArray sg;
+        sg.addTokens(xml->getStringAttribute("song"), ",", "");
+        sg.removeEmptyStrings();
+        const juce::SpinLock::ScopedLockType l(patLock);
+        song.clear();
+        for (auto &s : sg)
+            if ((int)song.size() < 16)
+                song.push_back({juce::jlimit(0, NPATTERN - 1, s.upToFirstOccurrenceOf("x", false, false).getIntValue()),
+                                juce::jlimit(1, 9, s.fromFirstOccurrenceOf("x", false, false).getIntValue())});
+    }
+    songStop = xml->getBoolAttribute("songStop", false);
+    xml->removeAttribute("song");
+    xml->removeAttribute("songStop");
+    if (xml->hasAttribute("uiScale")) {
+        uiScale = (float)xml->getDoubleAttribute("uiScale", 0.75);
+        uiScaleSet = xml->getBoolAttribute("uiScaleSet", false);
+    }
+    xml->removeAttribute("uiScale");
+    xml->removeAttribute("uiScaleSet");
+    int kit = xml->getIntAttribute("kit", 0);
+    xml->removeAttribute("kit");
+    apvts.replaceState(juce::ValueTree::fromXml(*xml));
+    /* the kit the project had (its knobs as the project saved them: edited or not) */
+    currentKit = juce::jlimit(0, juce::jmax(0, getNumPrograms() - 1), kit);
+    kitLoaded = kitOf(currentKit.load());
+}
+
+juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new HexenkesselProcessor(); }

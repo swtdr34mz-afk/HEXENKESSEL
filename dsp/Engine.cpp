@@ -1,0 +1,406 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (HEXENKESSEL) */
+#include "Engine.h"
+#include "Cymbals.h"
+#include <cstring>
+
+namespace hk
+{
+const float SCALE_SPEED[NSCALE] = {0.125f, 0.25f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f, 4.0f};
+const char *const SCALE_NAME[NSCALE] = {"1/8", "1/4", "1/2", "3/4", "1", "3/2", "2", "4"};
+const char *const DIR_NAME[NDIR] = {"FWD", "BWD", "PP", "PP2", "RND"};
+const char *const ODDS_NAME[NODDS] = {"ALL", "1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8",
+                                      "10%", "25%", "50%", "75%", "90%"};
+
+void Pattern::setTrack(int track, const char *txt)
+{
+    for (int i = 0; i < MAXSTEP; ++i)
+        s[track][i] = Step();
+    int i = 0;
+    for (; txt[i] && i < MAXSTEP; ++i) {
+        Step &st = s[track][i];
+        char c = txt[i];
+        if (c == 'x')
+            st.f = S_ON;
+        else if (c == 'X')
+            st.f = S_ON | S_ACC;
+        else if (c >= '2' && c <= '8')
+            st.f = S_ON, st.rep = (uint8_t)(c - '0');
+        else if (c == '?')
+            st.f = S_ON, st.odds = 10;
+        else if (c == '-')
+            st.f = S_ON, st.shift = 25;
+        else if (c == '<')
+            st.f = S_ON, st.shift = -20;
+    }
+    t[track].len = (uint8_t)(i > 0 ? i : 16);
+}
+
+namespace
+{
+/* a number from a step's place, its track and a seed: the same each time that step is looked at */
+inline float hash01(long long k, int tr, uint32_t seed)
+{
+    const uint64_t m1 = 0x9E3779B97F4A7C15u, m2 = 0xC2B2AE3D27D4EB4Fu;
+    uint64_t x = ((uint64_t)k * m1) ^ ((uint64_t)(tr + 1) * m2) ^ (uint64_t)seed;
+    x ^= x >> 31;
+    x *= (uint64_t)0xBF58476D1CE4E5B9u;
+    x ^= x >> 27;
+    x *= (uint64_t)0x94D049BB133111EBu;
+    x ^= x >> 31;
+    return (float)(x >> 40) * (1.0f / 16777216.0f);
+}
+template <typename T> inline T hkClamp(T v, T a, T b) { return v < a ? a : (v > b ? b : v); }
+inline long long posModL(long long a, long long m)
+{
+    long long r = a % m;
+    return r < 0 ? r + m : r;
+}
+constexpr double SIXTEENTH = 0.25;       /* the base step, in quarter notes */
+} // namespace
+
+int trackIndex(const Track &t, long long j, long long cycle, int track)
+{
+    const int len = std::max(1, (int)t.len);
+    switch (t.dir) {
+    case DIR_BWD: return len - 1 - (int)posModL(j, len);
+    case DIR_PP: {
+        if (len < 2)
+            return 0;
+        long long P = 2 * len - 2, k = posModL(j, P);
+        return (int)(k < len ? k : P - k);
+    }
+    case DIR_PP2: {
+        long long P = 2 * len, k = posModL(j, P);
+        return (int)(k < len ? k : P - 1 - k);
+    }
+    case DIR_RND: return (int)(hash01(j + cycle * 4099, track, 0x7A11u) * (float)len) % len;
+    default: return (int)posModL(j, len);
+    }
+}
+
+Engine::Engine()
+{
+    for (auto &s : stepNow)
+        s.store(-1);
+    for (auto &m : meter)
+        m.store(0.0f);
+    prepareCymbals();
+}
+
+void Engine::prepare(float sampleRate)
+{
+    sr = sampleRate;
+    for (int p = 0; p < NPARAM; ++p)
+        par[p] = PARAMS[p].def;
+    reset();
+}
+
+/* every voice silent and as built (the same seeds: the same "components" each time) */
+void Engine::reset()
+{
+    bd1 = Bd1();
+    bd2 = Bd2();
+    mach = Machine();
+    sd = Snare();
+    cp = Clap();
+    rs = Rimshot();
+    hats = Hats();
+    crash = CymbalVoice();
+    ride = CymbalVoice();
+    bd1.prepare(sr, 0x1001u);
+    bd2.prepare(sr, 0x2002u);
+    mach.prepare(sr, 0x3003u);
+    sd.prepare(sr, 0x4004u);
+    cp.prepare(sr, 0x5005u);
+    rs.prepare(sr, 0x6006u);
+    hats.prepare(sr, 0x7007u);
+    crash.prepare(sr, 0x8008u, false);
+    ride.prepare(sr, 0x9009u, true);
+    comp.prepare(sr);
+    drive.prepare(sr);
+    dcL.set(sr);
+    dcR.set(sr);
+    dcL.reset();
+    dcR.reset();
+    wasPlaying = false;
+    nev = 0;
+    for (auto &l : lvl)
+        l = 0.0f;
+    gainSm = par[P_VOLUME] * par[P_VOLUME] * 2.0f;
+}
+
+void Engine::play(int inst, Hit h)
+{
+    if ((live.mute >> inst) & 1u)
+        return;
+    switch (inst) {
+    case I_BD1: bd1.trigger(h, par); break;
+    case I_BD2: bd2.trigger(h, par); break;
+    case I_MACH: mach.trigger(h, par); break;
+    case I_SD: sd.trigger(h, par); break;
+    case I_CP: cp.trigger(h, par); break;
+    case I_RS: rs.trigger(h, par); break;
+    case I_CH: hats.trigger(false, h, par); break;
+    case I_OH: hats.trigger(true, h, par); break;
+    case I_CR: crash.trigger(h, par); break;
+    case I_RD: ride.trigger(h, par); break;
+    default: break;
+    }
+}
+
+/* The events of [sFrom, sTo) (samples of this block; ppq0 the clock at sample 0) from a pattern. The master cycle:
+ * every track starts again at each multiple of the master length; inside it, track t's j-th step lasts a sixteenth
+ * divided by its scale's speed, and plays the step its direction gives. */
+void Engine::collect(const Pattern &pat, long long sFrom, long long sTo, double ppq0, double spb)
+{
+    const double from = ppq0 + (double)sFrom * spb, to = ppq0 + (double)sTo * spb;
+    const double Mb = std::max(1, (int)pat.master) * SIXTEENTH;
+    const float gSwing = swingOf(par[P_SWING]);
+    long long c0 = (long long)std::floor(from / Mb) - 1, c1 = (long long)std::floor(to / Mb) + 1;
+    for (int tr = 0; tr < NINST; ++tr) {
+        if ((live.roll >> tr) & 1u)
+            continue;                  /* (a rolled voice's own steps rest) */
+        const Track &tk = pat.t[tr];
+        const double d = SIXTEENTH / SCALE_SPEED[hkClamp((int)tk.scale, 0, NSCALE - 1)];
+        const long long per = (long long)std::ceil(Mb / d - 1e-9);      /* its steps in a master cycle */
+        /* the shuffle: the even steps late - the track's own, or the global swing, whichever is more */
+        const double late = std::max((double)tk.shuffle / 7.0 * 0.5, ((double)gSwing - 0.5) * 2.0) * d;
+        for (long long c = c0; c <= c1; ++c) {
+            const double cs = (double)c * Mb;
+            long long j0 = std::max(0LL, (long long)std::floor((from - cs) / d) - 2);
+            long long j1 = std::min(per - 1, (long long)std::floor((to - cs) / d) + 1);
+            for (long long j = j0; j <= j1; ++j) {
+                const int idx = trackIndex(tk, j, c, tr);
+                const Step &st = pat.s[tr][idx];
+                if (!(st.f & S_ON))
+                    continue;
+                /* the odds: of the passes through the track (n/8), or a chance */
+                if (st.odds >= 1 && st.odds <= 7) {
+                    long long pass = (c * per + j) / std::max(1, (int)tk.len);
+                    if (posModL(pass, 8) >= st.odds)
+                        continue;
+                } else if (st.odds >= 8) {
+                    static const float CH[5] = {0.10f, 0.25f, 0.50f, 0.75f, 0.90f};
+                    if (hash01(c * per + j, tr, 0x0DD5u) >= CH[st.odds - 8])
+                        continue;
+                }
+                double base = cs + (double)j * d;
+                if (j & 1)
+                    base += late;
+                base += st.shift / 100.0 * d;
+                /* the global accent: the sixteenth this step starts on */
+                long long b = (long long)std::floor((double)j * d / SIXTEENTH + 1e-6);
+                bool acc = (st.f & S_ACC) || (b < pat.master && pat.gacc[b]);
+                int r = hkClamp((int)st.rep, 1, 8);
+                for (int k = 0; k < r; ++k) {
+                    double tt = base + (double)k * d / (double)r;
+                    long long at = (long long)std::ceil((tt - ppq0) / spb - 1e-6);
+                    if (at < sFrom || at >= sTo || nev >= MAXEV)
+                        continue;
+                    Ev &e = ev[nev++];
+                    e.at = (int)at;
+                    e.inst = (uint8_t)tr;
+                    e.h.vel = k ? 0.82f : 1.0f;
+                    e.h.accent = acc && k == 0;
+                }
+            }
+        }
+    }
+}
+
+/* a stretch of the block: the pattern playing, and at its master end the next one (the one chosen, the song's next) */
+void Engine::sequence(long long sFrom, long long sTo, double ppq0, double spb)
+{
+    const Pattern &cur = patterns[active];
+    const double mb = std::max(1, (int)cur.master) * SIXTEENTH, from = ppq0 + (double)sFrom * spb;
+    const double B = std::ceil(from / mb - 1e-9) * mb;
+    const long long sB = (long long)std::ceil((B - ppq0) / spb - 1e-6);
+    const bool song = live.songOn && live.songLen > 0;
+    int want = song ? -1 : stepOf(P_PATTERN, par[P_PATTERN]);
+    bool boundary = sB >= sFrom && sB < sTo && std::fabs(B - lastSwitch) > 1e-9 && B > 0.0;
+    if (boundary && song) {
+        lastSwitch = B;
+        collect(cur, sFrom, sB, ppq0, spb);
+        if (++songCount >= hkClamp(live.songRep[songPos], 1, 9)) {
+            songCount = 0;
+            if (songPos + 1 >= live.songLen && live.songStop)
+                songEnded.store(true);
+            songPos = (songPos + 1) % live.songLen;
+            active = hkClamp(live.songPat[songPos], 0, NPATTERN - 1);
+        }
+        collect(patterns[active], sB, sTo, ppq0, spb);
+    } else if (boundary && want != active) {
+        lastSwitch = B;
+        collect(cur, sFrom, sB, ppq0, spb);
+        active = want;
+        collect(patterns[active], sB, sTo, ppq0, spb);
+    } else {
+        if (boundary)
+            lastSwitch = B;
+        collect(cur, sFrom, sTo, ppq0, spb);
+    }
+}
+
+bool Engine::record(int inst, const Hit &h, double ppq, bool quantize)
+{
+    if (!running || inst < 0 || inst >= NINST)
+        return false;
+    Pattern &pat = patterns[active];
+    const Track &tk = pat.t[inst];
+    const double Mb = std::max(1, (int)pat.master) * SIXTEENTH;
+    const double d = SIXTEENTH / SCALE_SPEED[hkClamp((int)tk.scale, 0, NSCALE - 1)];
+    const long long c = (long long)std::floor(ppq / Mb);
+    const double x = (ppq - (double)c * Mb) / d;
+    long long j = (long long)std::floor(x + 0.5);
+    const long long per = (long long)std::ceil(Mb / d - 1e-9);
+    long long jj = j >= per ? 0 : j;
+    Step &st = pat.s[inst][trackIndex(tk, jj, j >= per ? c + 1 : c, inst)];
+    st.f = (uint8_t)(S_ON | (h.accent ? S_ACC : 0));
+    st.rep = 1;
+    st.odds = 0;
+    st.shift = quantize ? 0 : (int8_t)hkClamp((int)std::lround((x - (double)j) * 100.0), -50, 50);
+    return true;
+}
+
+void Engine::renderOne(float &outL, float &outR)
+{
+    float y[NINST];
+    y[I_BD1] = bd1.tick(par);
+    y[I_BD2] = bd2.tick(par);
+    y[I_MACH] = mach.tick(par);
+    y[I_SD] = sd.tick(par);
+    y[I_CP] = cp.tick(par);
+    y[I_RS] = rs.tick(par);
+    hats.tick(par, y[I_CH], y[I_OH]);
+    y[I_CR] = crash.tick(par);
+    y[I_RD] = ride.tick(par);
+    /* the stereo picture: the drums in the middle, the metal a little apart */
+    static const float PAN[NINST] = {0.0f, 0.0f, 0.0f, 0.0f, 0.05f, -0.12f, 0.18f, 0.22f, -0.3f, 0.3f};
+    float l = 0.0f, r = 0.0f;
+    for (int i = 0; i < NINST; ++i) {
+        float v = y[i] * 0.6f;         /* the mix's headroom */
+        l += v * (1.0f - PAN[i]);
+        r += v * (1.0f + PAN[i]);
+        float a = std::fabs(v);
+        lvl[i] = a > lvl[i] ? a : lvl[i] * 0.9997f;
+    }
+    comp.set(par[P_CO_THRESH], par[P_CO_RATIO], stepOf(P_CO_RESP, par[P_CO_RESP]), par[P_CO_GAIN], par[P_CO_BLEND]);
+    comp.tick(l, r);
+    drive.set(par[P_DRIVE], par[P_DRIVE_BLEND]);
+    drive.tick(l, r);
+    l = dcL.tick(l);
+    r = dcR.tick(r);
+    float gt = par[P_VOLUME] * par[P_VOLUME] * 2.0f;
+    gainSm += (gt - gainSm) * 0.002f;
+    /* the output stage: clean up to 0.7, then a soft knee to 1.0 (never a hard clip) */
+    auto stage = [](float v) {
+        float a = std::fabs(v);
+        return a > 0.7f ? std::copysign(0.7f + 0.3f * std::tanh((a - 0.7f) / 0.3f), v) : v;
+    };
+    outL = stage(l * gainSm);
+    outR = stage(r * gainSm);
+}
+
+void Engine::process(float *L, float *R, int n, const Transport &t)
+{
+    nev = 0;
+    running = t.playing && t.bpm > 1.0;
+    if (running) {
+        const double spb = t.bpm / 60.0 / sr;      /* quarter notes per sample */
+        const double ppq0 = t.ppq;
+        const bool song = live.songOn && live.songLen > 0;
+        if (!wasPlaying) {
+            /* the start: the chosen pattern (the song's first part), at once */
+            songPos = 0;
+            songCount = 0;
+            songEnded.store(false);
+            active = song ? hkClamp(live.songPat[0], 0, NPATTERN - 1) : stepOf(P_PATTERN, par[P_PATTERN]);
+            lastSwitch = std::floor(ppq0 / SIXTEENTH + 1e-9) * SIXTEENTH;
+        }
+        sequence(0, n, ppq0, spb);
+        /* ROLL: the rolled voices on its grid */
+        if (live.roll) {
+            const double rb = live.rollBeats;
+            long long q0 = (long long)std::floor(ppq0 / rb) - 1, q1 = (long long)std::floor((ppq0 + spb * n) / rb) + 1;
+            for (long long q = q0; q <= q1; ++q) {
+                long long at = (long long)std::ceil(((double)q * rb - ppq0) / spb - 1e-6);
+                if (at < 0 || at >= n)
+                    continue;
+                for (int i = 0; i < NINST && nev < MAXEV; ++i)
+                    if ((live.roll >> i) & 1u) {
+                        Ev &e1 = ev[nev++];
+                        e1.at = (int)at;
+                        e1.inst = (uint8_t)i;
+                        e1.h = Hit();
+                        e1.h.vel = 0.85f;
+                        if (live.rec && rb >= SIXTEENTH - 1e-9)
+                            record(i, e1.h, (double)q * rb, true);
+                    }
+            }
+        }
+        posNow = ppq0;
+        const Pattern &pat = patterns[active];
+        const double Mb = std::max(1, (int)pat.master) * SIXTEENTH;
+        const long long c = (long long)std::floor(ppq0 / Mb + 1e-9);
+        const double u = ppq0 - (double)c * Mb;
+        masterNow.store((int)std::floor(u / SIXTEENTH + 1e-9));
+        for (int tr = 0; tr < NINST; ++tr) {
+            const double d = SIXTEENTH / SCALE_SPEED[hkClamp((int)pat.t[tr].scale, 0, NSCALE - 1)];
+            stepNow[tr].store(trackIndex(pat.t[tr], (long long)std::floor(u / d + 1e-9), c, tr));
+        }
+    } else {
+        for (auto &s : stepNow)
+            s.store(-1);
+        masterNow.store(-1);
+        /* ROLL with the sequencer stopped: on its own clock, at the tempo */
+        if (live.roll && t.bpm > 1.0) {
+            if (!lastRoll)
+                rollCtr = 0.0;
+            const double every = live.rollBeats * 60.0 / t.bpm * sr;
+            for (int s = 0; s < n; ++s) {
+                if (rollCtr <= 0.0) {
+                    for (int i = 0; i < NINST && nev < MAXEV; ++i)
+                        if ((live.roll >> i) & 1u) {
+                            Ev &e1 = ev[nev++];
+                            e1.at = s;
+                            e1.inst = (uint8_t)i;
+                            e1.h = Hit();
+                            e1.h.vel = 0.85f;
+                        }
+                    rollCtr += every;
+                }
+                rollCtr -= 1.0;
+            }
+        }
+    }
+    lastRoll = live.roll;
+    wasPlaying = t.playing;
+
+    /* the events in time order (an insertion sort: few) */
+    for (int i = 1; i < nev; ++i) {
+        Ev e = ev[i];
+        int j = i - 1;
+        while (j >= 0 && ev[j].at > e.at) {
+            ev[j + 1] = ev[j];
+            --j;
+        }
+        ev[j + 1] = e;
+    }
+    int e = 0;
+    for (int s = 0; s < n; ++s) {
+        while (e < nev && ev[e].at <= s)
+            play(ev[e].inst, ev[e].h), ++e;
+        float l, r;
+        renderOne(l, r);
+        if (R) {
+            L[s] = l;
+            R[s] = r;
+        } else
+            L[s] = 0.5f * (l + r);
+    }
+    for (int i = 0; i < NINST; ++i)
+        meter[i].store(lvl[i]);
+    reduction.store(comp.reductionDb());
+}
+} // namespace hk

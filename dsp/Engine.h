@@ -1,0 +1,101 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (HEXENKESSEL) */
+/* HEXENKESSEL's engine, without JUCE: the ten voices, the master section (compressor, drive, volume), and the
+ * sequencer, which plays the current pattern on the host's clock (its position in quarter notes, its tempo) - so it
+ * follows the host's loops and jumps, sample-accurately. A new pattern starts at the end of the one playing (its
+ * master length); the song plays its parts, each as many times as it says. */
+#pragma once
+#include <atomic>
+#include "Voices.h"
+#include "Pattern.h"
+#include "Fx.h"
+
+namespace hk
+{
+/* what the panel does to the sequencer live (set before each block) */
+struct Live {
+    uint32_t mute = 0;          /* voices silenced (muted, or all outside the solo) */
+    uint32_t roll = 0;          /* voices rolled (ROLL held): their own steps rest */
+    float rollBeats = 0.25f;    /* the roll's rate, in quarter notes (1/8, 1/16, 1/32) */
+    bool songOn = false;        /* SONG: its parts, one after the other */
+    int songPat[16] = {};
+    int songRep[16] = {};
+    int songLen = 0;
+    bool songStop = false;      /* at the song's end: stop (else it loops) */
+    bool rec = false;           /* recording: the rolls go into the pattern too */
+};
+
+struct Transport {
+    bool playing = false;
+    double ppq = 0.0;       /* the position, in quarter notes, at the block's first sample */
+    double bpm = 120.0;
+};
+
+class Engine
+{
+public:
+    Engine();
+    void prepare(float sampleRate);
+    void reset();
+    void setParam(int p, float v) { par[p] = v; }
+    float param(int p) const { return par[p]; }
+
+    /* a voice played now (MIDI, a key) */
+    void play(int inst, Hit h);
+    /* render n samples (stereo, or mono into L) with the clock at t */
+    void process(float *L, float *R, int n, const Transport &t);
+
+    Pattern patterns[NPATTERN];
+    /* where each track is (for the panel), -1 stopped; the master step; what each voice sounds (0..1) */
+    std::atomic<int> stepNow[NINST];
+    std::atomic<int> masterNow{-1};
+    std::atomic<float> meter[NINST];
+    std::atomic<float> reduction{0.0f};         /* the compressor's gain reduction, dB */
+    std::atomic<bool> songEnded{false};
+    int activePattern() const { return active; }
+    int songPart() const { return songPos; }
+    Live live;
+    /* a hit recorded into the playing pattern at ppq (quantized to its track's step, or its timing kept as the
+     * step's microtiming); false if the sequencer is not running */
+    bool record(int inst, const Hit &h, double ppq, bool quantize);
+    double positionNow() const { return posNow; }
+
+private:
+    float sr = 48000.0f;
+    float par[NPARAM] = {};
+    Bd1 bd1;
+    Bd2 bd2;
+    Machine mach;
+    Snare sd;
+    Clap cp;
+    Rimshot rs;
+    Hats hats;
+    CymbalVoice crash, ride;
+    Compressor comp;
+    Drive drive;
+    DcBlock dcL, dcR;
+    float gainSm = 0.0f;
+    float lvl[NINST] = {};
+
+    struct Ev {
+        int at;
+        uint8_t inst;
+        Hit h;
+    };
+    static constexpr int MAXEV = 1024;
+    Ev ev[MAXEV];
+    int nev = 0;
+    int active = 0;
+    bool wasPlaying = false, running = false;
+    double lastSwitch = -1.0, posNow = 0.0, rollCtr = 0.0;
+    uint32_t lastRoll = 0;
+    int songPos = 0, songCount = 0;
+
+    void collect(const Pattern &pat, long long sFrom, long long sTo, double ppq0, double spb);
+    void sequence(long long sFrom, long long sTo, double ppq0, double spb);
+    void renderOne(float &l, float &r);
+};
+
+/* a track's step index at its j-th step since the master cycle began (its direction; RND: from the seed) */
+int trackIndex(const Track &t, long long j, long long cycle, int track);
+} // namespace hk
