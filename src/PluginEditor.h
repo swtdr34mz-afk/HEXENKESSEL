@@ -19,6 +19,10 @@ public:
     static constexpr int H = 46;
     explicit Bar(HexenkesselProcessor &p) : proc(p)
     {
+        /* PHONE: the phone remote's QR code, a key like SAVE */
+        phone = proc.remote.makeButton(juce::Colour(0xffeae2d2), juce::Colour(0xff34312c));
+        phone->setBounds(1084, 6, 108, H - 12);
+        addAndMakeVisible(*phone);
         timerCallback();
         startTimerHz(8);
     }
@@ -37,6 +41,7 @@ private:
     HexenkesselProcessor &proc;
     juce::String shown;
     std::unique_ptr<juce::AlertWindow> dialog;
+    std::unique_ptr<juce::Component> phone;
 };
 } // namespace hkui
 

@@ -77,9 +77,10 @@ set(HEXENKESSEL_SOURCES
     dsp/Fx.cpp
     dsp/Voices.cpp
     dsp/Params.cpp
-    dsp/Presets.cpp)
+    dsp/Presets.cpp
+    swtd-remote/SwtdRemote.cpp)
 target_sources(Hexenkessel PRIVATE ${HEXENKESSEL_SOURCES})
-target_include_directories(Hexenkessel PRIVATE dsp src)
+target_include_directories(Hexenkessel PRIVATE dsp src swtd-remote)
 
 target_compile_definitions(Hexenkessel PUBLIC
     JUCE_WEB_BROWSER=0
@@ -104,7 +105,7 @@ option(HEXENKESSEL_SNAPSHOT "build HexenkesselShot, the editor's picture" OFF)
 if(HEXENKESSEL_SNAPSHOT)
     juce_add_console_app(HexenkesselShot PRODUCT_NAME "HexenkesselShot")
     target_sources(HexenkesselShot PRIVATE tools/snapshot.cpp ${HEXENKESSEL_SOURCES})
-    target_include_directories(HexenkesselShot PRIVATE dsp src)
+    target_include_directories(HexenkesselShot PRIVATE dsp src swtd-remote)
     target_compile_definitions(HexenkesselShot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
         JucePlugin_Build_Standalone=0 JUCE_ALSA=0 JUCE_JACK=0 JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XCURSOR=0)
     target_link_libraries(HexenkesselShot PRIVATE HexenkesselData juce::juce_audio_utils juce::juce_recommended_config_flags)
@@ -115,7 +116,7 @@ option(HEXENKESSEL_FILM "build HexenkesselFilm, the demo film's frames and sound
 if(HEXENKESSEL_FILM)
     juce_add_console_app(HexenkesselFilm PRODUCT_NAME "HexenkesselFilm")
     target_sources(HexenkesselFilm PRIVATE tools/film.cpp ${HEXENKESSEL_SOURCES})
-    target_include_directories(HexenkesselFilm PRIVATE dsp src)
+    target_include_directories(HexenkesselFilm PRIVATE dsp src swtd-remote)
     target_compile_definitions(HexenkesselFilm PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
         JucePlugin_Build_Standalone=0 JUCE_ALSA=0 JUCE_JACK=0 JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XCURSOR=0)
     target_link_libraries(HexenkesselFilm PRIVATE HexenkesselData juce::juce_audio_utils juce::juce_audio_formats juce::juce_recommended_config_flags)
