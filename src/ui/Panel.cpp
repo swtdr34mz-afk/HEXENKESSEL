@@ -1421,4 +1421,12 @@ void Panel::mouseDown(const juce::MouseEvent &e)
         say(INST_SHORT[which]);
     }
 }
+
+juce::AudioProcessorParameter *Panel::tipParam(juce::Component &c, juce::String &label)
+{
+    if (auto *k = dynamic_cast<Knob *>(&c)) return k->param;
+    if (auto *s = dynamic_cast<Switch *>(&c)) return s->param;
+    return nullptr;
+}
+
 } // namespace hkui

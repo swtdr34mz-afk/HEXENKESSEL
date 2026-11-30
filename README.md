@@ -41,6 +41,8 @@ Response fast/med/slow, the GR LED), Master Drive with its own Blend, Volume.
 
 Notes 36 ... 45 in the panel's order: BD1 36, BD2 37, Machine 38, Snare 39, Clap 40, Rimshot 41, Closed Hat 42,
 Open Hat 43, Crash 44, Ride 45. Velocity 100 and up plays the accent. A right click on any knob or switch opens the
+
+- **Tooltips:** hold the mouse over a control: its name and one line on what it does. The **?** opens the manual and switches the tooltips off and on (for all swtdr34mz plugins).
 DAW's menu for it (MIDI learn, automation).
 
 ## The sequencer
