@@ -4,6 +4,10 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.2.1
+- Resizing the window and the section zoom are smooth now: while the window moves, the panel's pictures are only stretched, and they are made sharp again the moment it rests - using all of the computer's cores (before, every frame of a resize or zoom redrew the whole panel pixel by pixel and the window stuttered)
+- Closing FL Studio (or any host) with HEXENKESSEL loaded no longer hangs: the fonts and pictures are let go when the last window closes, not when the host unloads the plugin
+
 ## 0.2.0
 New: PHONE REMOTE. Click PHONE in the top bar, switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets START / STOP, the pattern, ROLL (held), Swing, Accent, a mute for every instrument, the ten levels, the master section and the kits - nothing to install. Windows may ask once about network access: allow it for private networks.
 New: your own phone page: tap EDIT on the phone to choose what is on it - hide controls, add any other control of the plugin, move and rename them, pick knob, fader or list and make your own tabs. Saved on this computer; DEFAULT brings the original page back.

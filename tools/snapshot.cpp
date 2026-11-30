@@ -12,6 +12,48 @@ int main(int argc, char **argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
     juce::String out = argc > 1 ? argv[1] : "shot.png";
+    if (argc > 2 && juce::String(argv[2]) == "bench") {
+        /* the GUI's speed: the window dragged larger (the panel painted at 20 sizes in a row), then a section zoom's
+         * animation (12 frames up to 3.5 times) - each frame's time, as a host's message thread would spend it */
+        HexenkesselProcessor bp;
+        std::unique_ptr<juce::AudioProcessorEditor> be(bp.createEditor());
+        auto &pn = dynamic_cast<HexenkesselEditor *>(be.get())->getPanel();
+        auto frame = [&](float sc, juce::Rectangle<float> view) {
+            juce::Image img(juce::Image::ARGB, juce::jmax(1, (int)(view.getWidth() * sc)), juce::jmax(1, (int)(view.getHeight() * sc)), true);
+            juce::Graphics g(img);
+            g.addTransform(juce::AffineTransform::translation(-view.getX(), -view.getY()).scaled(sc));
+            auto t0 = juce::Time::getMillisecondCounterHiRes();
+            pn.paintEntireComponent(g, true);
+            return juce::Time::getMillisecondCounterHiRes() - t0;
+        };
+        const juce::Rectangle<float> all(0, 0, (float)hkui::Panel::W, (float)hkui::Panel::H);
+        double first = frame(1.0f, all), worst = 0, sum = 0;
+        for (int i = 0; i < 20; ++i) {
+            double ms = frame(1.0f + 0.05f * (float)i, all);
+            worst = juce::jmax(worst, ms), sum += ms;
+        }
+        std::printf("first paint %.0f ms; resize: avg %.0f ms, worst %.0f ms a frame\n", first, sum / 20, worst);
+        juce::Thread::sleep(400);
+        double rest = frame(1.95f, all);
+        std::printf("resize at rest (made sharp again): %.0f ms\n", rest);
+        worst = sum = 0;
+        auto sec = juce::Rectangle<float>(480, 40, 300, 300);
+        pn.sharp.r = sec;
+        pn.sharp.moving = true;
+        for (int i = 0; i < 12; ++i) {
+            float z = 1.4f + 0.2f * (float)i;
+            pn.sharp.rel = z;
+            double ms = frame(z, sec);
+            worst = juce::jmax(worst, ms), sum += ms;
+        }
+        std::printf("zoom: avg %.0f ms, worst %.0f ms a frame\n", sum / 12, worst);
+        pn.sharp.moving = false;
+        pn.sharp.rel = 3.6f;
+        juce::Thread::sleep(400);
+        double settle = frame(3.6f, sec);
+        std::printf("zoom at rest (made sharp again): %.0f ms; then %.0f ms a frame\n", settle, frame(3.6f, sec));
+        return 0;
+    }
     if (argc > 3 && juce::String(argv[3]) == "toggle") {
         /* the toggle switch alone, large, in all its positions (for checking its look) */
         const float sc = (float)std::atof(argv[2]);
