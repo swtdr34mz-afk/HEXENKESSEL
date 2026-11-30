@@ -37,6 +37,7 @@ struct Rng {
 /* the state variable filter (Zavalishin's TPT): low, band and high pass at once, stable while modulated */
 struct Svf {
     float ic1 = 0, ic2 = 0, g = 0, k = 1, a1 = 0, a2 = 0, a3 = 0;
+    float nl = 0.0f;   /* > 0: its band pass stage saturates softly, as an OTA filter's does (resonance rounds off) */
     float lp = 0, bp = 0, hp = 0;
     void set(float fc, float q, float sr)
     {
@@ -55,6 +56,8 @@ struct Svf {
         float v2 = ic2 + a2 * ic1 + a3 * v3;
         ic1 = 2.0f * v1 - ic1;
         ic2 = 2.0f * v2 - ic2;
+        if (nl > 0.0f)
+            ic1 /= 1.0f + nl * std::fabs(ic1);
         lp = v2;
         bp = v1;
         hp = v0 - k * v1 - v2;
@@ -127,7 +130,7 @@ struct AdaaTanh {
 
 /* a square wave with polyBLEP edges (the metal oscillators of the hats and cymbal) */
 struct BlepSquare {
-    float ph = 0, inc = 0;
+    float ph = 0, inc = 0, duty = 0.5f;   /* (an analog square is never quite 50 %) */
     static float blep(float t, float dt)
     {
         if (t < dt) {
@@ -143,9 +146,9 @@ struct BlepSquare {
     void set(float hz, float sr) { inc = clampf(hz / sr, 0.0f, 0.45f); }
     float tick()
     {
-        float y = ph < 0.5f ? 1.0f : -1.0f;
+        float y = ph < duty ? 1.0f : -1.0f;
         y += blep(ph, inc);
-        float t2 = ph + 0.5f;
+        float t2 = ph + 1.0f - duty;
         if (t2 >= 1.0f)
             t2 -= 1.0f;
         y -= blep(t2, inc);
@@ -155,4 +158,33 @@ struct BlepSquare {
         return y;
     }
 };
+/* Analog wander: a slow random walk, -1..1, its speed about `hz` (the warm-up drift of an oscillator, a capacitor's
+ * temperature) - new targets now and then, glided to */
+struct Wander {
+    float v = 0, target = 0, step = 0;
+    int count = 0, every = 4800;
+    void prepare(float sr, float hz, Rng &r)
+    {
+        every = std::max(64, (int)(sr / std::max(0.01f, hz)));
+        v = target = r.bi();
+        count = (int)(r.uni() * (float)every);
+    }
+    float tick(Rng &r)
+    {
+        if (--count <= 0) {
+            count = every;
+            target = clampf(0.6f * target + 0.8f * r.bi(), -1.0f, 1.0f);
+            step = (target - v) / (float)every;
+        }
+        v += step;
+        return v;
+    }
+};
+
+/* an analog stage's warmth: soft, a little asymmetric (even harmonics), no level change below about 0.3 */
+inline float warm(float x, float bias)
+{
+    const float t = std::tanh(bias);
+    return (std::tanh(x + bias) - t) / (1.0f - t * t);
+}
 } // namespace df

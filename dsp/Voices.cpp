@@ -54,12 +54,12 @@ void Bd1::trigger(const Hit &h, const float *p)
 {
     amp = hitAmp(h, p);
     accBoost = h.accent ? 1.0f + 0.4f * p[P_ACCENT] : 1.0f;
-    ph = 0.25f;                                        /* (the triangle's zero: no click of its own) */
+    ph = 0.25f + 0.004f * rng.bi();                    /* (about the triangle's zero: hardly a click of its own) */
     phSub = 0.0f;
     sq.ph = 0.0f;
     f0 = expMap(p[P_BD1_PITCH], 25.0f, 160.0f) * tol * drift();
-    env.trigger(expMap(p[P_BD1_DECAY], 0.04f, 3.0f) * accLen(h, p), sr, 1.0f, 0.0004f);
-    pitch.trigger(expMap(p[P_BD1_PDECAY], 0.002f, 0.25f), sr, 1.0f, 0.00002f);
+    env.trigger(expMap(p[P_BD1_DECAY], 0.04f, 3.0f) * accLen(h, p) * hitDecay, sr, 1.0f, 0.0004f);
+    pitch.trigger(expMap(p[P_BD1_PDECAY], 0.002f, 0.25f) * hitDecay, sr, 1.0f, 0.00002f);
     click.trigger(0.0018f, sr, 1.0f, 0.00003f);
     sat.reset();
 }
@@ -70,7 +70,7 @@ float Bd1::tick(const float *p)
         return 0.0f;
     float pe = pitch.tick();
     float oct = 4.0f * p[P_BD1_PAMT] * p[P_BD1_PAMT] * accBoost;
-    float f = f0 * std::exp2(oct * pe);
+    float f = f0 * std::exp2(oct * pe) * warmTune();
     adv(ph, f, sr);
     adv(phSub, f * 0.5f, sr);
     float y;
@@ -86,7 +86,7 @@ float Bd1::tick(const float *p)
     y *= env.tick();
     /* the VCA's soft limit: the long, loud settings get the gabber edge */
     y = sat.tick(1.6f * y) * 0.8f;
-    return y * amp * levelOf(p[P_BD1_LEVEL]) * 1.15f;
+    return outStage(y * amp * levelOf(p[P_BD1_LEVEL]) * 1.15f, env.v);
 }
 
 /* ---------------------------------------------------------------- BD 2
@@ -98,7 +98,7 @@ void Bd2::trigger(const Hit &h, const float *p)
 {
     amp = hitAmp(h, p);
     ph = 0.0f;
-    env.trigger(expMap(p[P_BD2_DECAY], 0.05f, 1.6f) * accLen(h, p), sr, 1.0f, 0.0005f);
+    env.trigger(expMap(p[P_BD2_DECAY], 0.05f, 1.6f) * accLen(h, p) * hitDecay, sr, 1.0f, 0.0005f);
     bend.trigger(0.012f, sr);
     pulse.trigger(0.0012f, sr, 1.0f, 0.00002f);
     pulseLp.setLp(expMap(p[P_BD2_TONE], 250.0f, 9000.0f), sr);
@@ -110,13 +110,13 @@ float Bd2::tick(const float *p)
 {
     if (env.done())
         return 0.0f;
-    float f = expMap(p[P_BD2_PITCH], 30.0f, 150.0f) * tol * (1.0f + 0.35f * bend.tick());
+    float f = expMap(p[P_BD2_PITCH], 30.0f, 150.0f) * tol * hitTune * warmTune() * (1.0f + 0.35f * bend.tick());
     adv(ph, f, sr);
     float y = roundSine(ph, 1.2f) * env.tick();
     float pl = pulse.tick();
     y += pulseLp.lp(pl * (0.8f + 0.2f * rng.bi())) * (0.15f + 0.9f * p[P_BD2_TONE]);
     y = sat.tick(1.25f * y) * 0.9f;
-    return y * amp * levelOf(p[P_BD2_LEVEL]) * 1.1f;
+    return outStage(y * amp * levelOf(p[P_BD2_LEVEL]) * 1.1f, env.v);
 }
 
 /* ---------------------------------------------------------------- MACHINE
@@ -132,12 +132,12 @@ void Machine::prepare(float s, uint32_t seed)
 void Machine::trigger(const Hit &h, const float *p)
 {
     amp = hitAmp(h, p);
-    ph1 = 0.25f;
-    ph2 = 0.25f;
-    env.trigger(droneDecay(p[P_MA_DECAY], 0.015f, 2.5f) * accLen(h, p), sr, 1.0f, 0.0004f);
+    ph1 = 0.25f + 0.004f * rng.bi();
+    /* (the second oscillator runs free, as a VCO does: it meets each hit at another phase) */
+    env.trigger(droneDecay(p[P_MA_DECAY], 0.015f, 2.5f) * accLen(h, p) * hitDecay, sr, 1.0f, 0.0004f);
     pitch.trigger(expMap(p[P_MA_PDECAY], 0.002f, 0.4f), sr, 1.0f, 0.00002f);
     click.trigger(0.0012f, sr, 1.0f, 0.00002f);
-    noise.trigger(droneDecay(p[P_MA_NDECAY], 0.01f, 1.5f) * accLen(h, p), sr, 1.0f, 0.0003f);
+    noise.trigger(droneDecay(p[P_MA_NDECAY], 0.01f, 1.5f) * accLen(h, p) * hitDecay, sr, 1.0f, 0.0003f);
 }
 
 float Machine::tick(const float *p)
@@ -145,17 +145,18 @@ float Machine::tick(const float *p)
     if (env.done() && noise.done())
         return 0.0f;
     float pe = pitch.tick();
-    float f1 = expMap(p[P_MA_PITCH], 35.0f, 900.0f) * tol * std::exp2(3.0f * p[P_MA_PAMT] * p[P_MA_PAMT] * pe);
-    float f2 = f1 * (1.0f + 1.5f * p[P_MA_DETUNE]);
+    float f1 = expMap(p[P_MA_PITCH], 35.0f, 900.0f) * tol * hitTune * warmTune() * std::exp2(3.0f * p[P_MA_PAMT] * p[P_MA_PAMT] * pe);
+    float f2 = f1 * (1.0f + 1.5f * p[P_MA_DETUNE]) * (2.0f - tol);   /* (the second VCO's own tolerance) */
     adv(ph1, f1, sr);
     adv(ph2, f2, sr);
     float e = env.tick();
     float y = (triSine(ph1) * levelOf(p[P_MA_M1]) + triSine(ph2) * levelOf(p[P_MA_M2])) * e;
     y += click.tick() * levelOf(p[P_MA_CLICK]) * 1.8f * clickHp.hp(0.5f + 0.5f * rng.bi());
-    nbp.set(expMap(p[P_MA_NPITCH], 200.0f, 12000.0f), 0.9f, sr);
+    nbp.nl = 0.15f;
+    nbp.set(expMap(p[P_MA_NPITCH], 200.0f, 12000.0f) * tol, 0.9f, sr);
     nbp.tick(rng.bi());
     y += nbp.bp * 1.6f * levelOf(p[P_MA_NLEVEL]) * noise.tick();
-    return std::tanh(y) * amp * levelOf(p[P_MA_LEVEL]) * 1.05f;
+    return outStage(std::tanh(y) * amp * levelOf(p[P_MA_LEVEL]) * 1.05f, std::max(env.v, noise.v));
 }
 
 /* ---------------------------------------------------------------- SNARE DRUM
@@ -174,10 +175,10 @@ void Snare::trigger(const Hit &h, const float *p)
     amp = hitAmp(h, p);
     ph1 = ph2 = 0.0f;
     float tone = p[P_SD_TONE];
-    shell1.trigger(0.05f + 0.05f * (1.0f - tone), sr);
-    shell2.trigger(0.03f + 0.03f * tone, sr);
+    shell1.trigger((0.05f + 0.05f * (1.0f - tone)) * hitDecay, sr);
+    shell2.trigger((0.03f + 0.03f * tone) * hitDecay, sr);
     pitch.trigger(0.008f, sr);
-    snap.trigger(expMap(p[P_SD_DECAY], 0.04f, 0.6f) * accLen(h, p), sr, 1.0f, 0.0005f);
+    snap.trigger(expMap(p[P_SD_DECAY], 0.04f, 0.6f) * accLen(h, p) * hitDecay, sr, 1.0f, 0.0005f);
 }
 
 float Snare::tick(const float *p)
@@ -185,21 +186,22 @@ float Snare::tick(const float *p)
     if (shell1.done() && shell2.done() && snap.done())
         return 0.0f;
     float pe = pitch.tick();
-    float f1 = expMap(p[P_SD_PITCH], 120.0f, 420.0f) * tol * (1.0f + 0.25f * pe);
+    float f1 = expMap(p[P_SD_PITCH], 120.0f, 420.0f) * tol * hitTune * warmTune() * (1.0f + 0.25f * pe);
     adv(ph1, f1, sr);
-    adv(ph2, f1 * 1.6f, sr);
+    adv(ph2, f1 * 1.6f * (2.0f - tol), sr);
     float tone = p[P_SD_TONE];
     float shell = roundSine(ph1, 1.3f) * shell1.tick() * (1.1f - 0.6f * tone) + roundSine(ph2, 1.3f) * shell2.tick() * (0.4f + 0.7f * tone);
     static const float Q[3] = {0.7f, 2.2f, 5.5f};
     float q = Q[stepOf(P_SD_RES, p[P_SD_RES])];
-    filt.set(expMap(p[P_SD_CUTOFF], 400.0f, 12000.0f), q, sr);
+    filt.nl = 0.12f;
+    filt.set(expMap(p[P_SD_CUTOFF], 400.0f, 12000.0f) * tol, q, sr);
     filt.tick(noiseLp.lp(rng.bi()));
     float n = stepOf(P_SD_FMODE, p[P_SD_FMODE]) == SDF_BP ? filt.bp * (1.2f + 0.15f * q) : filt.hp;
     n = n * 0.7f + noiseLp2.lp(n) * 0.6f;                 /* (the snappy's body: the wires buzz low too) */
     n *= snap.tick();
     float b = p[P_SD_BLEND];
     float y = shell * (1.0f - b) * 2.2f + n * b * 1.3f;
-    return std::tanh(y * 1.1f) * amp * levelOf(p[P_SD_LEVEL]);
+    return outStage(std::tanh(y * 1.1f) * amp * levelOf(p[P_SD_LEVEL]), std::max(shell1.v, snap.v));
 }
 
 /* ---------------------------------------------------------------- CLAP
@@ -223,8 +225,11 @@ void Clap::trigger(const Hit &h, const float *p)
     t = 0.0f;
     burst = 0;
     env.trigger(0.0045f, sr, 1.0f, 0.0002f);
-    tail.trigger(expMap(p[P_CP_SUSTAIN], 0.03f, 1.0f) * accLen(h, p), sr, 0.0f, 0.0005f);
-    rev.trigger(expMap(p[P_CP_RDECAY], 0.1f, 2.5f), sr, 0.0f, 0.02f);
+    tail.trigger(expMap(p[P_CP_SUSTAIN], 0.03f, 1.0f) * accLen(h, p) * hitDecay, sr, 0.0f, 0.0005f);
+    rev.trigger(expMap(p[P_CP_RDECAY], 0.1f, 2.5f) * hitDecay, sr, 0.0f, 0.02f);
+    /* the claps' spacing: never the same twice (the hands of a crowd) */
+    for (float &g : gap)
+        g = 0.009f * (1.0f + 0.12f * rng.bi());
 }
 
 float Clap::tick(const float *p)
@@ -232,7 +237,7 @@ float Clap::tick(const float *p)
     if (burst > 3 && env.done() && tail.done() && rev.done())
         return 0.0f;
     /* the clock of the shift register */
-    clk += expMap(p[P_CP_PITCH], 2000.0f, 60000.0f) * tol / sr;
+    clk += expMap(p[P_CP_PITCH], 2000.0f, 60000.0f) * tol * hitTune * warmTune() / sr;
     while (clk >= 1.0f) {
         clk -= 1.0f;
         uint32_t bit = ((lfsr >> 0) ^ (lfsr >> 2) ^ (lfsr >> 3) ^ (lfsr >> 5)) & 1u;
@@ -241,7 +246,7 @@ float Clap::tick(const float *p)
     }
     /* the bursts: every 9 ms, the fourth goes on into the tail */
     t += 1.0f / sr;
-    if (burst < 3 && t > 0.009f * (float)(burst + 1)) {
+    if (burst < 3 && t > gap[0] + (burst > 0 ? gap[1] : 0.0f) + (burst > 1 ? gap[2] : 0.0f)) {
         ++burst;
         env.trigger(burst == 3 ? 0.006f : 0.0045f, sr, 1.0f, 0.0002f);
         if (burst == 3) {
@@ -251,7 +256,8 @@ float Clap::tick(const float *p)
         }
     }
     float e = env.tick() + tail.tick();
-    filt.set(expMap(p[P_CP_CUTOFF], 400.0f, 9000.0f), 1.6f, sr);
+    filt.nl = 0.12f;
+    filt.set(expMap(p[P_CP_CUTOFF], 400.0f, 9000.0f) * tol, 1.6f, sr);
     filt.tick(held);
     float n = stepOf(P_CP_FILT, p[P_CP_FILT]) == CPF_HP ? filt.hp : filt.bp * 1.6f;
     float y = n * e;
@@ -263,7 +269,7 @@ float Clap::tick(const float *p)
         y += revBp.bp * r * 0.45f;
     } else if (rv == CPR_BOTTOM)
         y += revLp2.lp(revLp.lp(rng.bi())) * r * 3.2f;
-    return std::tanh(y * 1.2f) * amp * levelOf(p[P_CP_LEVEL]);
+    return outStage(std::tanh(y * 1.2f) * amp * levelOf(p[P_CP_LEVEL]), std::max(env.v, std::max(tail.v, rev.v)));
 }
 
 /* ---------------------------------------------------------------- RIMSHOT / CLAVES
@@ -271,7 +277,12 @@ float Clap::tick(const float *p)
  * ring (the claves). PITCH 60 Hz .. 3 kHz: a kick, a tom, a rim, a blip. The state variable filter after them (LP /
  * HP / BP, CUTOFF 80 Hz .. 16 kHz, RESONANCE), its cutoff swept by the modulation envelope (MOD DECAY 3 ms ..
  * 0.8 s), up or down by FILTER MOD - zaps. */
-void Rimshot::prepare(float s, uint32_t seed) { prepareBase(s, seed); }
+void Rimshot::prepare(float s, uint32_t seed)
+{
+    prepareBase(s, seed);
+    for (int i = 1; i < 3; ++i)
+        ringTol[i] = 1.0f + 0.012f * rng.bi();        /* (the three rings' parts: each a little off) */
+}
 
 void Rimshot::trigger(const Hit &h, const float *p)
 {
@@ -282,11 +293,11 @@ void Rimshot::trigger(const Hit &h, const float *p)
     static const float M[3][3] = {{0.6f, 0.8f, 0.4f}, {0.9f, 0.6f, 0.3f}, {1.4f, 0.0f, 0.0f}};
     float base = expMap(p[P_RS_PITCH], 60.0f, 3000.0f) * tol * drift();
     for (int i = 0; i < 3; ++i) {
-        fr[i] = base * R[mode][i];
+        fr[i] = base * R[mode][i] * ringTol[i];
         mix[i] = M[mode][i];
         ph[i] = 0.0f;
         if (D[mode][i] > 0.0f)
-            ring[i].trigger(D[mode][i] * accLen(h, p) * (mode == RSM_CLV ? 1.0f : 120.0f / std::max(120.0f, base * 0.25f)), sr, 1.0f, 0.00005f);
+            ring[i].trigger(D[mode][i] * accLen(h, p) * hitDecay * (mode == RSM_CLV ? 1.0f : 120.0f / std::max(120.0f, base * 0.25f)), sr, 1.0f, 0.00005f);
         else
             ring[i].v = 0.0f;
     }
@@ -299,10 +310,11 @@ float Rimshot::tick(const float *p)
     if (ring[0].done() && ring[1].done() && ring[2].done())
         return 0.0f;
     float y = 0.0f;
+    const float wt = warmTune();
     for (int i = 0; i < 3; ++i) {
         if (mix[i] == 0.0f)
             continue;
-        adv(ph[i], std::min(fr[i], sr * 0.45f), sr);
+        adv(ph[i], std::min(fr[i] * wt, sr * 0.45f), sr);
         y += std::sin(TAU * ph[i]) * ring[i].tick() * mix[i];
     }
     /* the rimshot's edge: its rings driven a little into each other */
@@ -310,21 +322,31 @@ float Rimshot::tick(const float *p)
         y = sat.tick(2.2f * y) * 0.75f;
     float fm = (p[P_RS_FMOD] - 0.5f) * 2.0f;                 /* -1..+1: down or up, five octaves */
     float cut = expMap(p[P_RS_CUTOFF], 80.0f, 16000.0f) * std::exp2(5.0f * fm * mod.tick());
-    filt.set(cut, 0.6f + 9.0f * p[P_RS_RES] * p[P_RS_RES], sr);
+    filt.nl = 0.1f;
+    filt.set(cut * tol, 0.6f + 9.0f * p[P_RS_RES] * p[P_RS_RES], sr);
     filt.tick(y);
     int ft = stepOf(P_RS_FILT, p[P_RS_FILT]);
     float o = ft == RSF_LP ? filt.lp : (ft == RSF_HP ? filt.hp : filt.bp * 1.4f);
-    return std::tanh(o * 1.1f) * amp * levelOf(p[P_RS_LEVEL]) * 1.1f;
+    return outStage(std::tanh(o * 1.1f) * amp * levelOf(p[P_RS_LEVEL]) * 1.1f, ring[0].v);
 }
 
 /* ---------------------------------------------------------------- HIHATS */
-void Metal::prepare(float s, const float *hz, float scale, float sr)
+void Metal::prepare(float s, const float *f, float scale, float sr, Rng &r)
 {
     (void)s;
     for (int i = 0; i < 6; ++i) {
-        sq[i].set(hz[i] * scale, sr);
-        sq[i].ph = 0.13f * (float)i;
+        hz[i] = f[i];
+        tolOsc[i] = 1.0f + 0.008f * r.bi();            /* six oscillators, six sets of parts */
+        sq[i].duty = 0.5f + 0.035f * r.bi();          /* none of them a perfect square */
+        sq[i].set(hz[i] * tolOsc[i] * scale, sr);
+        sq[i].ph = r.uni();
     }
+}
+
+void Metal::retune(float scale, float sr)
+{
+    for (int i = 0; i < 6; ++i)
+        sq[i].set(hz[i] * tolOsc[i] * scale, sr);
 }
 
 float Metal::tick()
@@ -343,9 +365,9 @@ static const float METAL_HZ[6] = {205.3f, 304.4f, 369.6f, 522.7f, 540.0f, 800.0f
 void Hats::prepare(float s, uint32_t seed)
 {
     prepareBase(s, seed);
-    metal.prepare(s, METAL_HZ, 1.08f * tol, s);
-    bp1.set(3440.0f, 1.6f, s);
-    bp2.set(7100.0f, 1.6f, s);
+    metal.prepare(s, METAL_HZ, 1.08f * tol, s, rng);
+    bp1.set(3440.0f * tol, 1.6f, s);
+    bp2.set(7100.0f * (2.0f - tol), 1.6f, s);
     hp.set(6200.0f, 0.75f, s);
 }
 
@@ -354,12 +376,12 @@ void Hats::trigger(bool open, const Hit &h, const float *p)
     float a = hitAmp(h, p);
     int mode = stepOf(P_HH_MODE, p[P_HH_MODE]);
     if (open) {
-        oh.trigger(expMap(p[P_HH_DECAY], 0.06f, 1.6f) * accLen(h, p), sr, a, 0.0003f);
+        oh.trigger(expMap(p[P_HH_DECAY], 0.06f, 1.6f) * accLen(h, p) * hitDecay, sr, a, 0.0003f);
         ohCut = 1.0f;
         if (mode == HHM_EXCL)
             ch.v *= 0.0f;
     } else {
-        ch.trigger(0.03f * accLen(h, p), sr, a, 0.0003f);
+        ch.trigger(0.03f * accLen(h, p) * hitDecay, sr, a, 0.0003f);
         if (mode == HHM_FADE)
             oh.setTau(0.012f, sr);
         else if (mode == HHM_EXCL)
@@ -372,6 +394,10 @@ void Hats::tick(const float *p, float &closedOut, float &openOut)
     closedOut = openOut = 0.0f;
     if (ch.done() && oh.done())
         return;
+    /* (the oscillators drift with the warmth; they run on whether the hats sound or not) */
+    if (thCount <= 1)
+        metal.retune(1.08f * tol * th, sr);
+    warmTune();
     float m = metal.tick() * 0.9f + 0.18f * rng.bi();
     bp1.tick(m);
     bp2.tick(m);
@@ -382,8 +408,8 @@ void Hats::tick(const float *p, float &closedOut, float &openOut)
         out.tick(y);
         y = out.bp * 1.7f;
     }
-    closedOut = y * ch.tick() * levelOf(p[P_CH_LEVEL]) * 2.6f;
-    openOut = y * oh.tick() * levelOf(p[P_OH_LEVEL]) * 2.6f;
+    closedOut = outStage(y * ch.tick() * levelOf(p[P_CH_LEVEL]) * 2.6f, ch.v);
+    openOut = outStage(y * oh.tick() * levelOf(p[P_OH_LEVEL]) * 2.6f, oh.v);
 }
 
 /* ---------------------------------------------------------------- CRASH / RIDE
@@ -405,7 +431,7 @@ void CymbalVoice::trigger(const Hit &h, const float *p)
     repeats = 0;
     gain = 1.0f;
     float d = p[ride ? P_RD_DECAY : P_CR_DECAY];
-    env.trigger(d > 0.97f ? 1e4f : expMap(d / 0.97f, 0.08f, 6.0f) * accLen(h, p), sr, 1.0f, 0.0002f);
+    env.trigger(d > 0.97f ? 1e4f : expMap(d / 0.97f, 0.08f, 6.0f) * accLen(h, p) * hitDecay, sr, 1.0f, 0.0002f);
 }
 
 float CymbalVoice::tick(const float *p)
@@ -415,7 +441,7 @@ float CymbalVoice::tick(const float *p)
     const CymbalSample &cs = ride ? rideSample(set) : crashSample(set);
     const int n = (int)cs.data.size();
     float pv = (p[ride ? P_RD_PITCH : P_CR_PITCH] - 0.5f) * 2.0f;
-    double step = (double)(CYM_RATE / sr) * std::exp2(pv) * tol;
+    double step = (double)(CYM_RATE / sr) * std::exp2(pv) * tol * hitTune * warmTune();
     int i = (int)pos;
     if (i >= n) {
         pos = -1.0;
@@ -432,6 +458,6 @@ float CymbalVoice::tick(const float *p)
     float e = env.tick();
     if (env.done() || gain < 0.01f)
         pos = -1.0;
-    return y * e * amp * levelOf(p[ride ? P_RD_LEVEL : P_CR_LEVEL]) * 1.3f;
+    return outStage(y * e * amp * levelOf(p[ride ? P_RD_LEVEL : P_CR_LEVEL]) * 1.3f, e);
 }
 } // namespace hk

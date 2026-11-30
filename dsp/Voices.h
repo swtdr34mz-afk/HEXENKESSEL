@@ -21,24 +21,54 @@ struct Hit {
 
 struct VoiceBase {
     float sr = 48000.0f;
-    Rng rng;
-    float tol = 1.0f, tolLevel = 1.0f;   /* the component tolerance: tune, level */
+    Rng rng, wrng;
+    /* the component tolerance (fixed for each voice, seeded): tune, level, decay, the warmth of its stages */
+    float tol = 1.0f, tolLevel = 1.0f, tolDecay = 1.0f, bias = 0.1f;
     float amp = 0.0f;                    /* this hit's loudness (velocity, accent) */
+    float hitTune = 1.0f, hitDecay = 1.0f;   /* no two hits quite alike */
+    Wander thermal;                      /* the slow drift of the oscillators as the circuit warms */
+    float th = 1.0f;
+    int thCount = 0;
     void prepareBase(float s, uint32_t seed)
     {
         sr = s;
         rng = Rng(seed);
-        tol = 1.0f + 0.006f * rng.bi();
-        tolLevel = 1.0f + 0.03f * rng.bi();
+        wrng = Rng(seed * 2654435761u + 77u);
+        tol = 1.0f + 0.015f * rng.bi();
+        tolLevel = 1.0f + 0.05f * rng.bi();
+        tolDecay = 1.0f + 0.07f * rng.bi();
+        bias = 0.06f + 0.08f * rng.uni();
+        thermal.prepare(s, 0.15f + 0.1f * rng.uni(), wrng);
+        th = 1.0f;
+        thCount = 0;
     }
-    float hitAmp(const Hit &h, const float *p) const
+    float hitAmp(const Hit &h, const float *p)
     {
         float v = 0.45f + 0.55f * h.vel;
         if (h.accent)
             v *= 1.0f + 0.7f * p[P_ACCENT];
-        return v * tolLevel;
+        /* each hit: its pitch a few cents off, its length and loudness a hair different */
+        hitTune = 1.0f + 0.0045f * rng.bi();
+        hitDecay = tolDecay * (1.0f + 0.04f * rng.bi());
+        return v * tolLevel * (1.0f + 0.06f * rng.bi());
     }
-    float drift() { return 1.0f + 0.0015f * rng.bi(); }
+    float drift() { return hitTune; }
+    /* the thermal drift, as a tuning factor (about +-0.35 %), updated every 32 samples */
+    float warmTune()
+    {
+        if (--thCount <= 0) {
+            thCount = 32;
+            for (int i = 0; i < 32; ++i)
+                thermal.tick(wrng);
+            th = 1.0f + 0.0035f * thermal.v;
+        }
+        return th;
+    }
+    /* the voice's output: the VCA's warmth, and the faint hiss that leaks through it while it plays */
+    float outStage(float y, float level)
+    {
+        return warm(0.6f * y, bias) * (1.04f / 0.6f) + 0.00025f * wrng.bi() * level;
+    }
 };
 
 /* BASS DRUM 1: a triangle-core VCO (sine or square), its sub an octave down, a pitch envelope, the click */
@@ -90,7 +120,7 @@ struct Snare : VoiceBase {
 /* CLAP: noise from a shift register (lower pitch: a slower clock, more 8-bit), the claps, the tail, its reverb */
 struct Clap : VoiceBase {
     uint32_t lfsr = 0xACE1u;
-    float clk = 0, held = 0, t = 0;
+    float clk = 0, held = 0, t = 0, gap[3] = {0.009f, 0.009f, 0.009f};
     int burst = 0;
     Env env, tail, rev;
     Svf filt, revBp;
@@ -102,7 +132,7 @@ struct Clap : VoiceBase {
 
 /* RIMSHOT / CLAVES: three bridged-T rings, a state variable filter and its modulation envelope */
 struct Rimshot : VoiceBase {
-    float ph[3] = {}, fr[3] = {}, mix[3] = {};
+    float ph[3] = {}, fr[3] = {}, mix[3] = {}, ringTol[3] = {1.0f, 1.0f, 1.0f};
     Env ring[3], mod;
     Svf filt;
     AdaaTanh sat;
@@ -115,7 +145,9 @@ struct Rimshot : VoiceBase {
 /* six square waves at the 808's inharmonic ratios: the hats' metal */
 struct Metal {
     BlepSquare sq[6];
-    void prepare(float s, const float *hz, float scale, float sr);
+    float hz[6] = {}, tolOsc[6] = {1, 1, 1, 1, 1, 1};
+    void prepare(float s, const float *hz, float scale, float sr, Rng &r);
+    void retune(float scale, float sr);
     float tick();
 };
 
