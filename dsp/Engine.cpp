@@ -389,8 +389,12 @@ void Engine::process(float *L, float *R, int n, const Transport &t)
     }
     int e = 0;
     for (int s = 0; s < n; ++s) {
-        while (e < nev && ev[e].at <= s)
-            play(ev[e].inst, ev[e].h), ++e;
+        while (e < nev && ev[e].at <= s) {
+            play(ev[e].inst, ev[e].h);
+            if (log)
+                log->push_back({logPos + s, ev[e].inst, ev[e].h});
+            ++e;
+        }
         float l, r;
         renderOne(l, r);
         if (R) {
@@ -402,5 +406,6 @@ void Engine::process(float *L, float *R, int n, const Transport &t)
     for (int i = 0; i < NINST; ++i)
         meter[i].store(lvl[i]);
     reduction.store(comp.reductionDb());
+    logPos += n;
 }
 } // namespace hk

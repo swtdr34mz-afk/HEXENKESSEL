@@ -1,4 +1,4 @@
-HEXENKESSEL 0.1.1
+HEXENKESSEL 0.3.0
 
-- New toggle switches, photo-real: hex nut, threaded bushing, polished chrome lever, soft shadow - and a fifth larger
-- Hihats and cymbals: the selected voice's name no longer covers the section's name
+- New: drag the pattern into your DAW. In the top bar are two keys, WAV and MIDI: grab one and drop it on a track. WAV is the pattern as you hear it (your sounds, knobs, mutes and tempo), exactly one pattern long and seamless when looped; MIDI is its notes
+- The dragged files are kept in your Music folder under HEXENKESSEL/Drags
