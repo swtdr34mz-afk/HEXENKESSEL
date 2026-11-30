@@ -74,6 +74,13 @@ ACCENT / RATCHET / ODDS / MICRO: a click on a step steps its value (SHIFT first:
 ROLL use keys 1 ... 10 (ROLL's rate: 14 ... 16); PATTERN, BANK and SONG pick patterns; TAP plays the voices with the
 keys. RELOAD brings back the pattern as last written, SHIFT + RELOAD writes it. DATA turns the tempo otherwise.
 
+## Drag the pattern into your DAW
+
+In the top bar are two keys, **WAV** and **MIDI**. Grab one and drop it on a track (or the desktop): WAV is the chosen
+pattern as you hear it - your sounds, knobs, mutes and the tempo - exactly one pattern long and seamless when it
+loops (the tails at its end ring on into its start); MIDI is its notes (the MIDI notes the voices play on, 36..45; accents at full velocity). Each drag is a new file in your
+Music folder, under HEXENKESSEL/Drags.
+
 ## Phone remote
 
 **PHONE** (top bar, beside SIZE): switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets

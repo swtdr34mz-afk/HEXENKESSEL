@@ -4,6 +4,10 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.3.0
+New: drag the pattern into your DAW. In the top bar are two keys, WAV and MIDI: grab one and drop it on a track. WAV is the pattern as you hear it (your sounds, knobs, mutes and tempo), exactly one pattern long and seamless when looped; MIDI is its notes (the MIDI notes the voices play on, 36..45; accents at full velocity)
+The dragged files are kept in your Music folder under HEXENKESSEL/Drags
+
 ## 0.2.1
 - Resizing the window and the section zoom are smooth now: while the window moves, the panel's pictures are only stretched, and they are made sharp again the moment it rests - using all of the computer's cores (before, every frame of a resize or zoom redrew the whole panel pixel by pixel and the window stuttered)
 - Closing FL Studio (or any host) with HEXENKESSEL loaded no longer hangs: the fonts and pictures are let go when the last window closes, not when the host unloads the plugin

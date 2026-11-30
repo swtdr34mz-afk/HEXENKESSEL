@@ -9,6 +9,7 @@
 #include <atomic>
 #include "Engine.h"
 #include "SwtdRemote.h"
+#include "SwtdDrag.h"
 
 class HexenkesselProcessor : public juce::AudioProcessor
 {
@@ -88,6 +89,11 @@ public:
     /* the patterns: read and written under the lock (the panel edits them, the audio thread plays them) */
     hk::Pattern patternCopy(int i) const;
     void setPattern(int i, const hk::Pattern &p);
+
+    /* the pattern chosen, rendered offline (with the knobs as they are, at the tempo) for dragging into the DAW:
+     * its audio and its notes (swtd-drag/). On the message thread. */
+    bool dragTake(swtd::drag::Take &t);
+    std::atomic<double> lastBpm{120.0};
 
     /* the phone remote (swtd-remote/): PLAY, the pattern, ROLL, the mutes, the levels, the master and the kits from a
      * phone on the Wi-Fi */
