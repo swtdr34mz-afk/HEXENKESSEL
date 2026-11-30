@@ -119,6 +119,10 @@ void Engine::reset()
     ride.prepare(sr, 0x9009u, true);
     comp.prepare(sr);
     drive.prepare(sr);
+    busL.setLp(17000.0f, sr);
+    busR.setLp(17000.0f, sr);
+    busL.reset();
+    busR.reset();
     dcL.set(sr);
     dcR.set(sr);
     dcL.reset();
@@ -285,6 +289,10 @@ void Engine::renderOne(float &outL, float &outR)
         float a = std::fabs(v);
         lvl[i] = a > lvl[i] ? a : lvl[i] * 0.9997f;
     }
+    /* the analog summing bus: a little saturation of its own (the left and right op-amps never quite the same) and
+     * its top end rolled off softly */
+    l = busL.lp(warm(l * 0.7f, 0.04f) * (1.0f / 0.7f));
+    r = busR.lp(warm(r * 0.7f, 0.05f) * (1.0f / 0.7f));
     comp.set(par[P_CO_THRESH], par[P_CO_RATIO], stepOf(P_CO_RESP, par[P_CO_RESP]), par[P_CO_GAIN], par[P_CO_BLEND]);
     comp.tick(l, r);
     drive.set(par[P_DRIVE], par[P_DRIVE_BLEND]);
