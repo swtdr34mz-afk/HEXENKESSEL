@@ -4,9 +4,23 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
-## 0.2.2
+## 0.4.1
 <!-- no-announce -->
 - Fix: the phone remote connects at once - a phone browser's spare connections no longer hold it up, so no more scanning the QR code twice. The PHONE panel now says that Windows and the phone each ask once about network access.
+
+## 0.4.0
+New: TOOLTIPS. Hold the mouse over any knob, fader or button: its name and one line on what it does (the same words as in the new manual). New: the ? button: it opens the manual, and switches the tooltips off and on again (for all swtdr34mz plugins at once).
+
+## 0.3.1
+- The sound, a good step more analog: every voice has its own component tolerances (tune, decay, level), no two hits are quite alike (a few cents, a hair of length and loudness), and the oscillators drift slowly as the circuit "warms up"
+- Free-running oscillators: the MACHINE's second oscillator and the hats' six squares meet each hit at another phase; the hats' squares are each a little off-tune and never a perfect 50 % square
+- The clap's four hands never hit with the same spacing twice
+- The filters round off their resonance as analog (OTA) filters do; every voice ends in a warm, slightly asymmetric VCA stage with the faint hiss that leaks through it while it plays
+- An analog summing bus: a touch of saturation and a soft top-end roll-off
+
+## 0.3.0
+New: drag the pattern into your DAW. In the top bar are two keys, WAV and MIDI: grab one and drop it on a track. WAV is the pattern as you hear it (your sounds, knobs, mutes and tempo), exactly one pattern long and seamless when looped; MIDI is its notes (the MIDI notes the voices play on, 36..45; accents at full velocity)
+The dragged files are kept in your Music folder under HEXENKESSEL/Drags
 
 ## 0.2.1
 - Resizing the window and the section zoom are smooth now: while the window moves, the panel's pictures are only stretched, and they are made sharp again the moment it rests - using all of the computer's cores (before, every frame of a resize or zoom redrew the whole panel pixel by pixel and the window stuttered)

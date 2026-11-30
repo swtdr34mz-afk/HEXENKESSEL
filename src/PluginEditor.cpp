@@ -70,7 +70,7 @@ void Bar::paint(juce::Graphics &g)
     g.drawText("SIZE", juce::Rectangle<float>(1210, 0, 66, (float)H), juce::Justification::centredRight);
     g.setColour(juce::Colour(0xff8f8676));
     g.setFont(font(13.0f, false));
-    g.drawText("click a section's name to zoom in", juce::Rectangle<float>(760, 0, 400, (float)H), juce::Justification::centredLeft);
+    g.drawText("click a section's name to zoom in", juce::Rectangle<float>(718, 0, 218, (float)H), juce::Justification::centredLeft);
 }
 
 void Bar::kitMenu()
@@ -174,6 +174,14 @@ HexenkesselEditor::HexenkesselEditor(HexenkesselProcessor &p) : AudioProcessorEd
     };
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
+    addAndMakeVisible(help);
+    help.place(0.51f, 0.032f, 0.016f);
+    tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
+        juce::ignoreUnused(c, pt);
+        swtd::Found f;
+        juce::String l; f.param = hkui::Panel::tipParam(c, l); f.label = l;
+        return f;
+    });
 }
 
 HexenkesselEditor::~HexenkesselEditor()
@@ -184,6 +192,7 @@ HexenkesselEditor::~HexenkesselEditor()
 
 void HexenkesselEditor::resized()
 {
+    help.place(0.51f, 0.032f, 0.016f);
     float s = (float)getWidth() / (float)hkui::Panel::W;
     int barH = (int)std::lround(hkui::Bar::H * s);
     bar.setTransform(juce::AffineTransform::scale(s));

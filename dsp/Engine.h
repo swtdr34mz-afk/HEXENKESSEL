@@ -6,6 +6,7 @@
  * master length); the song plays its parts, each as many times as it says. */
 #pragma once
 #include <atomic>
+#include <vector>
 #include "Voices.h"
 #include "Pattern.h"
 #include "Fx.h"
@@ -59,6 +60,15 @@ public:
      * step's microtiming); false if the sequencer is not running */
     bool record(int inst, const Hit &h, double ppq, bool quantize);
     double positionNow() const { return posNow; }
+    /* the sequencer's hits, written down (for the pattern dragged out as MIDI): when (samples since the log was
+     * set), which voice, how. Null: nothing written. */
+    struct Logged {
+        long long at;
+        int inst;
+        Hit h;
+    };
+    std::vector<Logged> *log = nullptr;
+    long long logPos = 0;
 
 private:
     float sr = 48000.0f;
@@ -74,6 +84,7 @@ private:
     Compressor comp;
     Drive drive;
     DcBlock dcL, dcR;
+    OnePole busL, busR;     /* (the summing bus: its top end rolls off softly, as an analog mixer's does) */
     float gainSm = 0.0f;
     float lvl[NINST] = {};
 
