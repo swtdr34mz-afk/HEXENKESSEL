@@ -26,6 +26,8 @@ namespace hkui
 class Panel : public juce::Component, private juce::Timer
 {
 public:
+    /* the parameter (or the label) of the control c (tooltips: SwtdHelp.h) */
+    static juce::AudioProcessorParameter *tipParam(juce::Component &c, juce::String &label);
     static constexpr int W = 1400, H = 610;
     explicit Panel(HexenkesselProcessor &);
     ~Panel() override;

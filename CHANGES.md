@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.4.0
+New: TOOLTIPS. Hold the mouse over any knob, fader or button: its name and one line on what it does (the same words as in the new manual). New: the ? button: it opens the manual, and switches the tooltips off and on again (for all swtdr34mz plugins at once).
+
 ## 0.3.1
 - The sound, a good step more analog: every voice has its own component tolerances (tune, decay, level), no two hits are quite alike (a few cents, a hair of length and loudness), and the oscillators drift slowly as the circuit "warms up"
 - Free-running oscillators: the MACHINE's second oscillator and the hats' six squares meet each hit at another phase; the hats' squares are each a little off-tune and never a perfect 50 % square
