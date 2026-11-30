@@ -74,6 +74,14 @@ ACCENT / RATCHET / ODDS / MICRO: a click on a step steps its value (SHIFT first:
 ROLL use keys 1 ... 10 (ROLL's rate: 14 ... 16); PATTERN, BANK and SONG pick patterns; TAP plays the voices with the
 keys. RELOAD brings back the pattern as last written, SHIFT + RELOAD writes it. DATA turns the tempo otherwise.
 
+## Phone remote
+
+**PHONE** (top bar, beside SIZE): switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets
+START / STOP, the pattern, ROLL 1/8 - 1/32 (held; it rolls the instruments picked for ROLL on the panel), Swing,
+Accent, a mute for every instrument, the ten levels, the master section and the kits (< >). No pads to play on the
+phone: the Wi-Fi is not tight enough for that. Nothing to install; *New link* makes old codes stop working.
+**EDIT** on the phone makes it your own page: hide controls, add any other control of the plugin, move and rename them, pick knob / fader / list and make your own tabs (saved on this computer; **DEFAULT** brings the original back).
+
 ## Building
 
 ```

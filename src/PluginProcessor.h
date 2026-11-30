@@ -8,6 +8,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include "Engine.h"
+#include "SwtdRemote.h"
 
 class HexenkesselProcessor : public juce::AudioProcessor
 {
@@ -88,7 +89,12 @@ public:
     hk::Pattern patternCopy(int i) const;
     void setPattern(int i, const hk::Pattern &p);
 
+    /* the phone remote (swtd-remote/): PLAY, the pattern, ROLL, the mutes, the levels, the master and the kits from a
+     * phone on the Wi-Fi */
+    swtd::remote::Remote remote{"HEXENKESSEL", juce::Colour(0xfff2b51c), this};
+
 private:
+    void setupRemote();
     std::unique_ptr<hk::Engine> engine;
     std::atomic<int> currentKit{0};
     std::vector<float> kitLoaded;

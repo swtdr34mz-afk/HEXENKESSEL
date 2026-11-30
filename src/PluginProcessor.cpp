@@ -124,6 +124,48 @@ HexenkesselProcessor::HexenkesselProcessor()
         saved[(size_t)i] = engine->patterns[i];
     loadUserKits();
     kitLoaded = kitOf(0);
+    setupRemote();
+}
+
+/* the phone remote: what a phone on the Wi-Fi gets (the kits are the host's programs: the phone's < >) */
+void HexenkesselProcessor::setupRemote()
+{
+    using K = swtd::remote::Kind;
+    remote.addValue("play", "Start / Stop", "PERFORM", K::toggle, [this] { return internalPlay.load() || hostPlaying.load() ? 1.0f : 0.0f; },
+                    [this](float v) { setInternalPlay(v >= 0.5f); });
+    remote.addParam("pattern", "Pattern", "PERFORM", K::choice);
+    static const char *const ROLL[3] = {"Roll 1/8", "Roll 1/16", "Roll 1/32"};
+    for (int z = 0; z < 3; ++z)
+        remote.addValue("roll" + juce::String(z), ROLL[z], "PERFORM", K::hold,
+                        [this, z] { return rollOn.load() && rollRate.load() == z ? 1.0f : 0.0f; },
+                        [this, z](float v) {
+                            if (v >= 0.5f) {
+                                rollRate = z;
+                                rollOn = true;
+                            } else if (rollRate.load() == z)
+                                rollOn = false;
+                        });
+    remote.addParam("swing", "Swing", "PERFORM");
+    remote.addParam("accent", "Accent", "PERFORM");
+    for (int i = 0; i < NINST; ++i)
+        remote.addValue("mute" + juce::String(i), INST_SHORT[i], "MUTES", K::toggle, [this, i] { return (muteMask.load() >> i & 1u) ? 1.0f : 0.0f; },
+                        [this, i](float v) {
+                            const uint32_t m = muteMask.load();
+                            muteMask = v >= 0.5f ? (m | 1u << i) : (m & ~(1u << i));
+                        },
+                        [this, i] { return juce::String((muteMask.load() >> i & 1u) ? "MUTED" : INST_SHORT[i]); });
+    for (auto [id, label] : {std::pair{"bd1_level", "BD 1"}, {"bd2_level", "BD 2"}, {"ma_level", "Machine"}, {"sd_level", "Snare"},
+                             {"cp_level", "Clap"}, {"rs_level", "Rimshot"}, {"ch_level", "Cl Hat"}, {"oh_level", "Op Hat"},
+                             {"cr_level", "Crash"}, {"rd_level", "Ride"}})
+        remote.addParam(id, label, "LEVELS");
+    for (auto [id, label] : {std::pair{"co_gain", "Comp Gain"}, {"co_blend", "Comp Blend"}, {"co_thresh", "Threshold"}, {"co_ratio", "Ratio"},
+                             {"drive", "Drive"}, {"drive_blend", "Drive Blend"}, {"volume", "Volume"}})
+        remote.addParam(id, label, "MASTER");
+    remote.setStatusGetter([this] {
+        return params[P_PATTERN]->getCurrentValueAsText() + " - " + params[P_TEMPO]->getCurrentValueAsText() +
+               (internalPlay.load() || hostPlaying.load() ? " - PLAYING" : "");
+    });
+    remote.start();
 }
 
 /* ------------------------------------------------------------------------------------------ the kits */
