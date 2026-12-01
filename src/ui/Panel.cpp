@@ -1177,10 +1177,10 @@ void Panel::build()
     data->onTurn = [this](int d) { dataTurn(d); };
 
     /* the transport keys, the 16 step keys (black and grey in fours) */
-    playKey = add<Key>(70.0f, KEYS_Y, 44.0f, 44.0f, false, 501u);
+    playKey = add<Key>(97.0f, KEYS_Y, 44.0f, 44.0f, false, 501u);
     playKey->lit = [this] { return proc.internalPlaying() || proc.hostPlaying.load() ? 1.0f : 0.0f; };
     playKey->onDown = [this] { proc.setInternalPlay(!proc.internalPlaying()); };
-    recKey = add<Key>(124.0f, KEYS_Y, 44.0f, 44.0f, false, 502u);
+    recKey = add<Key>(151.0f, KEYS_Y, 44.0f, 44.0f, false, 502u);
     recKey->lit = [this] { return proc.recording.load() ? 1.0f : 0.0f; };
     recKey->onDown = [this] {
         if (shift) {
@@ -1193,7 +1193,7 @@ void Panel::build()
         if (proc.recording.load() && fn == F_NONE)
             fn = F_TAP;
     };
-    tempoKey = add<Key>(178.0f, KEYS_Y, 44.0f, 44.0f, false, 503u);
+    tempoKey = add<Key>(205.0f, KEYS_Y, 44.0f, 44.0f, false, 503u);
     tempoKey->lit = [this] {
         if (!(proc.internalPlaying() || proc.hostPlaying.load()))
             return 0.0f;
@@ -1346,9 +1346,9 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
         const char *TR[3] = {"START / STOP", "REC", "TAP TEMPO"};
         const char *TR2[3] = {"", "UNQUANT", ""};
         for (int i = 0; i < 3; ++i) {
-            text(g, TR[i], 70.0f + 54.0f * (float)i, KEYS_Y - 30.5f, 7.6f, YEL, true, 62.0f);
+            text(g, TR[i], 97.0f + 54.0f * (float)i, KEYS_Y - 30.5f, 7.6f, YEL, true, 62.0f);
             if (TR2[i][0])
-                text(g, TR2[i], 70.0f + 54.0f * (float)i, KEYS_Y + 34.0f, 7.0f, YEL_SOFT, true, 62.0f);
+                text(g, TR2[i], 97.0f + 54.0f * (float)i, KEYS_Y + 34.0f, 7.0f, YEL_SOFT, true, 62.0f);
         }
         frame({STEP_X0 - 36.0f, KEYS_Y - 38.0f, STEP_DX * 16.0f + 6.0f, 94.0f});
         for (int i = 0; i < 16; ++i) {
