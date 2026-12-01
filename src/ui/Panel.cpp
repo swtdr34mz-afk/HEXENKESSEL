@@ -74,9 +74,9 @@ struct Section {
     int inst, inst2;          /* the voice its name selects (two: HIHATS, CYMBALS - the name's halves) */
 };
 const Section SECTIONS[9] = {
-    {"BASS DRUM 1", 0, 2, I_BD1, -1}, {"BD 2", 2, 1, I_BD2, -1},     {"MACHINE", 3, 3, I_MACH, -1},
-    {"SNARE DRUM", 6, 2, I_SD, -1},   {"CLAP", 8, 2, I_CP, -1},      {"RIMSHOT", 10, 2, I_RS, -1},
-    {"HIHATS", 12, 2, I_CH, I_OH},    {"CYMBALS", 14, 2, I_CR, I_RD}, {"MASTER", 16, 2, -1, -1},
+    {"KICK A", 0, 2, I_BD1, -1},  {"KICK B", 2, 1, I_BD2, -1},       {"KESSEL", 3, 3, I_MACH, -1},
+    {"SNARE", 6, 2, I_SD, -1},    {"CLAP", 8, 2, I_CP, -1},          {"RIM", 10, 2, I_RS, -1},
+    {"HATS", 12, 2, I_CH, I_OH},  {"CYMBALS", 14, 2, I_CR, I_RD},    {"MASTER", 16, 2, -1, -1},
 };
 
 /* a control's place: its parameter, column, row; what it is */
