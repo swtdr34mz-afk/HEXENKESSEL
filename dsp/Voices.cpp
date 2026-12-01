@@ -394,9 +394,19 @@ void Hats::tick(const float *p, float &closedOut, float &openOut)
     closedOut = openOut = 0.0f;
     if (ch.done() && oh.done())
         return;
+    /* PITCH: the metal an octave down or up, its band passes following part of the way (the sizzle stays) */
+    const float pk = std::exp2((p[P_HH_PITCH] - 0.5f) * 2.0f);
+    if (p[P_HH_PITCH] != pitchSet) {
+        pitchSet = p[P_HH_PITCH];
+        const float fk = std::pow(pk, 0.6f);
+        bp1.set(3440.0f * tol * fk, 1.6f, sr);
+        bp2.set(7100.0f * (2.0f - tol) * fk, 1.6f, sr);
+        hp.set(6200.0f * std::pow(pk, 0.4f), 0.75f, sr);
+        metal.retune(1.08f * tol * th * pk, sr);
+    }
     /* (the oscillators drift with the warmth; they run on whether the hats sound or not) */
     if (thCount <= 1)
-        metal.retune(1.08f * tol * th, sr);
+        metal.retune(1.08f * tol * th * pk, sr);
     warmTune();
     float m = metal.tick() * 0.9f + 0.18f * rng.bi();
     bp1.tick(m);

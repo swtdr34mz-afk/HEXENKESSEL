@@ -297,6 +297,30 @@ void Engine::renderOne(float &outL, float &outR)
     comp.tick(l, r);
     drive.set(par[P_DRIVE], par[P_DRIVE_BLEND]);
     drive.tick(l, r);
+    /* the DJ filter: a resonant low pass sweeping down from the top as it turns left, a high pass sweeping up from
+     * the bottom as it turns right; around the middle, untouched */
+    djSm += (par[P_DJ_FILTER] - djSm) * 0.0015f;
+    {
+        const float d = (djSm - 0.5f) * 2.0f;                       /* -1 .. +1 */
+        const float a = std::fabs(d);
+        if (a > 0.015f) {
+            const float t = std::min(1.0f, (a - 0.015f) / 0.985f);
+            const bool lowPass = d < 0.0f;
+            const float fc = lowPass ? 20000.0f * std::pow(70.0f / 20000.0f, t) : 18.0f * std::pow(7000.0f / 18.0f, t);
+            const float q = 0.8f + 0.9f * std::sqrt(t);
+            djL.set(fc, q, sr);
+            djR.set(fc, q, sr);
+            djL.tick(l);
+            djR.tick(r);
+            const float fl = lowPass ? djL.lp : djL.hp, fr = lowPass ? djR.lp : djR.hp;
+            const float mix = std::min(1.0f, (a - 0.015f) / 0.05f);   /* (eased in: no jump at the middle) */
+            l += (fl - l) * mix;
+            r += (fr - r) * mix;
+        } else {
+            djL.tick(l);
+            djR.tick(r);
+        }
+    }
     l = dcL.tick(l);
     r = dcR.tick(r);
     float gt = par[P_VOLUME] * par[P_VOLUME] * 2.0f;

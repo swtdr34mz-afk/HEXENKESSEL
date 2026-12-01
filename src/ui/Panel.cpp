@@ -108,14 +108,15 @@ const Ctl CONTROLS[] = {
     {P_RS_PITCH, 10, 0, C_HERO}, {P_RS_MDECAY, 11, 0, C_BLACK}, {P_RS_CUTOFF, 10, 1, C_BLACK}, {P_RS_RES, 11, 1, C_BLACK},
     {P_RS_MODE, 10, 2, C_SWITCH}, {P_RS_FILT, 11, 2, C_SWITCH}, {P_RS_FMOD, 10, 3, C_BLACK}, {P_RS_LEVEL, 10.5f, 4, C_WHITE},
     /* HIHATS */
-    {P_HH_DECAY, 12, 0, C_BLACK}, {P_HH_CUTOFF, 13, 0, C_BLACK}, {P_HH_MODE, 12, 2, C_SWITCH}, {P_HH_FILT, 13, 2, C_SWITCH},
+    {P_HH_PITCH, 12, 0, C_HERO}, {P_HH_DECAY, 13, 0, C_BLACK}, {P_HH_CUTOFF, 12, 1, C_BLACK}, {P_HH_FILT, 13, 1, C_SWITCH},
+    {P_HH_MODE, 12, 2, C_SWITCH},
     {P_OH_LEVEL, 12, 4, C_WHITE}, {P_CH_LEVEL, 13, 4, C_WHITE},
     /* CYMBALS */
     {P_CR_PITCH, 14, 0, C_BLACK}, {P_RD_PITCH, 15, 0, C_BLACK}, {P_CR_DECAY, 14, 1, C_BLACK}, {P_RD_DECAY, 15, 1, C_BLACK},
     {P_CY_SELECT, 14, 2, C_SELECT}, {P_RD_LOOP, 15, 2, C_SWITCH}, {P_CR_LEVEL, 14, 4, C_WHITE}, {P_RD_LEVEL, 15, 4, C_WHITE},
     /* MASTER */
     {P_CO_GAIN, 16, 0, C_BLACK}, {P_CO_BLEND, 17, 0, C_BLACK}, {P_CO_THRESH, 16, 1, C_BLACK}, {P_CO_RATIO, 17, 1, C_BLACK},
-    {P_CO_RESP, 16, 2, C_SWITCH}, {P_DRIVE, 16, 3, C_BLACK}, {P_DRIVE_BLEND, 17, 3, C_BLACK}, {P_VOLUME, 16.5f, 4, C_WHITE},
+    {P_CO_RESP, 16, 2, C_SWITCH}, {P_DRIVE, 16, 3, C_BLACK}, {P_DRIVE_BLEND, 17, 3, C_BLACK}, {P_DJ_FILTER, 16, 4, C_WHITE}, {P_VOLUME, 17, 4, C_WHITE},
 };
 /* where a control stands: its column, its row (the second column of a section a little lower) */
 float sectionStart(float col)
@@ -1277,7 +1278,8 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
             float cx = pos.x, cy = pos.y;
             const bool band = c.row == 4;
             g.setColour(band ? YEL : INK);
-            text(g, d.label, cx, cy - ctlDia(c.kind) * 0.5f - (band ? 10.0f : c.kind == C_SELECT ? 15.0f : 8.0f), 8.8f, band ? YEL : INK, true, CW - 2.0f);
+            /* (the SELECT's legend under it: its numbers take the place above) */
+            text(g, d.label, cx, c.kind == C_SELECT ? cy + 38.0f : cy - ctlDia(c.kind) * 0.5f - (band ? 10.0f : 8.0f), 8.8f, band ? YEL : INK, true, CW - 2.0f);
             g.setColour(band ? YEL : INK);
             if (c.kind == C_SWITCH) {
                 /* the switch's positions: the first above, the last below, the middle to its side */

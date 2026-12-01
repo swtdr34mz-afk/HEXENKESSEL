@@ -99,6 +99,8 @@ const ParamDef PARAMS[NPARAM] = {
     {"swing", "Swing", "SWING", 0.0f, K_SWING, 0, nullptr},
     {"tempo", "Tempo (internal)", "TEMPO", (120.0f - 30.0f) / 270.0f, K_BPM, 0, nullptr},
     {"pattern", "Pattern", "PATTERN", 0.0f, K_PATTERN, NPATTERN, nullptr},
+    {"hh_pitch", "Hihat Pitch", "PITCH", 0.50f, K_BIPOLAR, 0, nullptr},
+    {"dj_filter", "Master DJ Filter", "DJ FILTER", 0.50f, K_BIPOLAR, 0, nullptr},
 };
 
 void paramText(int p, float v, char *out, int n)
