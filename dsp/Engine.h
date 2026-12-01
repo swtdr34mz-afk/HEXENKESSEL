@@ -84,7 +84,9 @@ private:
     Compressor comp;
     Drive drive;
     DcBlock dcL, dcR;
-    OnePole busL, busR;     /* (the summing bus: its top end rolls off softly, as an analog mixer's does) */
+    OnePole busL, busR;
+    Svf djL, djR;           /* the DJ filter (low pass left of the middle, high pass right of it) */
+    float djSm = 0.5f;     /* (the summing bus: its top end rolls off softly, as an analog mixer's does) */
     float gainSm = 0.0f;
     float lvl[NINST] = {};
 

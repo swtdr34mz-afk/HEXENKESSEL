@@ -4,6 +4,13 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.5.0
+- A new panel layout, its own: a big main knob for each voice, the knobs of each section staggered with more room between them, and all the LEVEL knobs in a mixer strip below the sections (VOLUME with them); the window is a little taller
+- The 16 steps are backlit keys now: frosted acrylic in a dark metal bezel, glowing amber
+- The function keys: round, dark, with a red LED - in two staggered rows at the left, and each of the others straight above a step, four over four
+- New: PITCH for the hihats - the metal an octave down or up
+- New: DJ FILTER in the master strip - turn left for a low pass, right for a high pass, the middle leaves the sound alone
+
 ## 0.4.2
 - Larger print on the panel, the small print most of all: easier to read, also on a 1080p screen.
 - Fix: the hint "click a section's name to zoom in" no longer sits under the ? key.

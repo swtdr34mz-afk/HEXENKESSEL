@@ -51,6 +51,9 @@ enum Param {
     P_ACCENT,
     /* the sequencer */
     P_SWING, P_TEMPO, P_PATTERN,
+    /* (added later - at the end, so saved projects and host automation keep their places) */
+    P_HH_PITCH,      /* the hats' metal: tuned down or up an octave */
+    P_DJ_FILTER,     /* the master's DJ filter: left a low pass, right a high pass, the middle off */
     NPARAM
 };
 

@@ -157,6 +157,7 @@ struct Hats : VoiceBase {
     Env ch, oh;
     Svf bp1, bp2, hp, out;
     float ohCut = 1.0f;          /* the open hat's choke (FADE: a quick fade, EXCLUSIVE: cut) */
+    float pitchSet = -1.0f;      /* (the PITCH the metal and its filters are tuned to) */
     float lastC = 0, lastO = 0;  /* (the two hats' share of the last sample, for the meters) */
     void prepare(float s, uint32_t seed);
     void trigger(bool open, const Hit &h, const float *p);
