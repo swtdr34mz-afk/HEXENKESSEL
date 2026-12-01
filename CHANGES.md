@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.5.3
+- Fix: the window no longer opens larger than your screen. A fresh install (or a size kept from a bigger screen) now opens at most about 86 % of the screen wide and 78 % high, so the title bar and the resize corner stay in reach - e.g. in Cubase. (Thanks jptoojptoo for the report!)
+
 ## 0.5.2
 - Own names on the panel: KICK A, KICK B, KESSEL, SNARE, CLAP, RIM, HATS, CYMBALS, MASTER; the knobs say TUNE, SWEEP TIME / DEPTH, OSC 1 / 2, BODY DECAY, NOISE TONE, BODY / WIRES, ENV DECAY / AMOUNT, WAVE (they do what they did; projects and automation are unchanged)
 - The tooltips follow the new names and know the hats' PITCH and the DJ FILTER
