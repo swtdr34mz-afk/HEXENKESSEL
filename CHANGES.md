@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.5.1
+- START / STOP, REC and TAP TEMPO sit centred in their frame
+
 ## 0.5.0
 - A new panel layout, its own: a big main knob for each voice, the knobs of each section staggered with more room between them, and all the LEVEL knobs in a mixer strip below the sections (VOLUME with them); the window is a little taller
 - The 16 steps are backlit keys now: frosted acrylic in a dark metal bezel, glowing amber
