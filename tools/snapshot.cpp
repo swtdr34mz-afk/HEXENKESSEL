@@ -138,7 +138,7 @@ int main(int argc, char **argv)
             panel.poll();
         };
         auto key = [](int i) { return 306.0f + (float)i * 66.0f; };
-        const float KY = 478.0f, ROW1 = 374.0f, ROW2 = 414.0f, GRP = 400.0f;
+        const float KY = 500.0f, ROW1 = 386.0f, ROW2 = 432.0f, GRP = 414.0f;
         int fails = 0;
         auto check = [&](bool ok, const char *what) {
             if (!ok) {
@@ -154,44 +154,44 @@ int main(int argc, char **argv)
         check(q.selInst.load() == hk::I_SD, "SHIFT + key 4 selects the snare");
         click(663, 300);                                          /* a click in the CLAP's free space selects it */
         check(q.selInst.load() == hk::I_CP, "a click in a section selects its voice");
-        click(108, ROW1);                                         /* LAST + key 12: 12 steps */
+        click(104, ROW1);                                         /* LAST + key 12: 12 steps */
         click(key(11), KY);
         check(q.patternCopy(0).t[hk::I_CP].len == 12, "LAST + key 12");
         click(62, ROW1);                                          /* SHIFT + LAST + key 8: master 8 */
-        click(108, ROW1);
+        click(104, ROW1);
         click(key(7), KY);
         check(q.patternCopy(0).master == 8, "SHIFT + LAST: the master length");
-        click(154, ROW1);                                         /* SCALE + key 7: 2 */
+        click(146, ROW1);                                         /* SCALE + key 7: 2 */
         click(key(6), KY);
         check(q.patternCopy(0).t[hk::I_CP].scale == 6, "SCALE + key 7");
-        click(200, ROW1);                                         /* DIR + key 3: ping-pong */
+        click(188, ROW1);                                         /* DIR + key 3: ping-pong */
         click(key(2), KY);
         check(q.patternCopy(0).t[hk::I_CP].dir == hk::DIR_PP, "DIR + key 3");
-        click(846, GRP);                                          /* RATCHET, key 3 twice: 3 */
+        click(900, GRP);                                          /* RATCHET, key 3 twice: 3 */
         click(key(2), KY);
         click(key(2), KY);
         check(q.patternCopy(0).s[hk::I_CP][2].rep == 3, "RATCHET: the step's ratchets");
-        click(892, GRP);                                          /* ODDS, key 3: 1/8 */
+        click(966, GRP);                                          /* ODDS, key 3: 1/8 */
         click(key(2), KY);
         check(q.patternCopy(0).s[hk::I_CP][2].odds == 1, "ODDS: the step's odds");
-        click(800, GRP);                                          /* ACCENT, key 5 */
+        click(834, GRP);                                          /* ACCENT, key 5 */
         click(key(4), KY);
         check(q.patternCopy(0).s[hk::I_CP][4].f & hk::S_ACC, "ACCENT: the step's accent");
-        click(800, GRP);
-        click(108, ROW2);                                         /* MUTE + key 2 */
+        click(834, GRP);
+        click(125, ROW2);                                         /* MUTE + key 2 */
         click(key(1), KY);
-        click(108, ROW2);
+        click(125, ROW2);
         check(q.muteMask.load() == (1u << hk::I_BD2), "MUTE + key 2");
-        click(586, GRP);                                          /* PATTERN + key 5 */
+        click(570, GRP);                                          /* PATTERN + key 5 */
         click(key(4), KY);
         check(hk::stepOf(hk::P_PATTERN, q.param(hk::P_PATTERN)->getValue()) == 4, "PATTERN + key 5");
-        click(678, GRP);                                          /* SONG: keys 1 and 3 */
+        click(702, GRP);                                          /* SONG: keys 1 and 3 */
         click(key(0), KY);
         click(key(2), KY);
         auto sg = q.songCopy();
         check(sg.size() == 2 && sg[0].pattern == 0 && sg[1].pattern == 2, "SONG: two parts");
-        click(678, GRP);
-        click(1060, GRP + 6);                                     /* BAR 2 */
+        click(702, GRP);
+        click(1164, GRP);                                     /* BAR 2 */
         check(q.bar.load() == 1, "BAR 2");
         std::printf("button test: %s\n", fails ? "FAILED" : "all passed");
         if (fails)

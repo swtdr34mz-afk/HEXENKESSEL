@@ -42,10 +42,13 @@ constexpr float KNOB_ARC = 2.618f;            /* +-150 degrees */
 
 /* the layout: 18 knob columns between the cheeks, four rows */
 constexpr float X0 = 40.0f, CW = 1320.0f / 18.0f;
-constexpr float ROW[4] = {108.0f, 172.0f, 236.0f, 302.0f};
-constexpr float TOP = 40.0f, SECT_BOTTOM = 338.0f;
-constexpr float MID = 392.0f;                 /* the function row */
-constexpr float KEYS_Y = 478.0f;              /* the keys */
+/* four rows of sound in the yellow field (the right-hand knobs of a section set a little lower: staggered), and the
+ * mixer strip below it in the night blue: each voice's LEVEL */
+constexpr float ROW[5] = {100.0f, 152.0f, 202.0f, 252.0f, 322.0f};
+constexpr float STAGGER = 10.0f, BAND_TOP = 284.0f;
+constexpr float TOP = 40.0f, SECT_BOTTOM = 352.0f;
+constexpr float MID = 404.0f;                 /* the function row */
+constexpr float KEYS_Y = 500.0f;              /* the keys */
 constexpr float STEP_X0 = 306.0f, STEP_DX = 66.0f;
 
 float colX(float c) { return X0 + CW * (c + 0.5f); }
@@ -77,7 +80,7 @@ const Section SECTIONS[9] = {
 };
 
 /* a control's place: its parameter, column, row; what it is */
-enum CtlKind { C_BLACK, C_WHITE, C_SWITCH, C_SELECT };
+enum CtlKind { C_BLACK, C_WHITE, C_SWITCH, C_SELECT, C_HERO };
 struct Ctl {
     int param;
     float col;
@@ -86,34 +89,51 @@ struct Ctl {
 };
 const Ctl CONTROLS[] = {
     /* BASS DRUM 1 */
-    {P_BD1_PITCH, 0, 0, C_BLACK}, {P_BD1_PDECAY, 1, 0, C_BLACK}, {P_BD1_PAMT, 0, 1, C_BLACK}, {P_BD1_DECAY, 1, 1, C_BLACK},
-    {P_BD1_CLICK, 0, 2, C_BLACK}, {P_BD1_SUB, 1, 2, C_BLACK}, {P_BD1_WAVE, 0, 3, C_SWITCH}, {P_BD1_LEVEL, 1, 3, C_WHITE},
+    {P_BD1_PITCH, 0, 0, C_HERO}, {P_BD1_PDECAY, 1, 0, C_BLACK}, {P_BD1_PAMT, 0, 1, C_BLACK}, {P_BD1_DECAY, 1, 1, C_BLACK},
+    {P_BD1_CLICK, 0, 2, C_BLACK}, {P_BD1_SUB, 1, 2, C_BLACK}, {P_BD1_WAVE, 0, 3, C_SWITCH}, {P_BD1_LEVEL, 0.5f, 4, C_WHITE},
     /* BD 2 */
-    {P_BD2_PITCH, 2, 0, C_BLACK}, {P_BD2_DECAY, 2, 1, C_BLACK}, {P_BD2_TONE, 2, 2, C_BLACK}, {P_BD2_LEVEL, 2, 3, C_WHITE},
+    {P_BD2_PITCH, 2, 0, C_HERO}, {P_BD2_DECAY, 2, 1, C_BLACK}, {P_BD2_TONE, 2, 2, C_BLACK}, {P_BD2_LEVEL, 2, 4, C_WHITE},
     /* MACHINE */
-    {P_MA_PITCH, 3, 0, C_BLACK}, {P_MA_DETUNE, 4, 0, C_BLACK}, {P_MA_PDECAY, 5, 0, C_BLACK},
+    {P_MA_PITCH, 3, 0, C_HERO}, {P_MA_DETUNE, 4, 0, C_BLACK}, {P_MA_PDECAY, 5, 0, C_BLACK},
     {P_MA_M1, 3, 1, C_BLACK}, {P_MA_M2, 4, 1, C_BLACK}, {P_MA_PAMT, 5, 1, C_BLACK},
     {P_MA_DECAY, 3, 2, C_BLACK}, {P_MA_CLICK, 4, 2, C_BLACK}, {P_MA_NPITCH, 5, 2, C_BLACK},
-    {P_MA_NDECAY, 3, 3, C_BLACK}, {P_MA_NLEVEL, 4, 3, C_BLACK}, {P_MA_LEVEL, 5, 3, C_WHITE},
+    {P_MA_NDECAY, 3, 3, C_BLACK}, {P_MA_NLEVEL, 5, 3, C_BLACK}, {P_MA_LEVEL, 4, 4, C_WHITE},
     /* SNARE DRUM */
-    {P_SD_PITCH, 6, 0, C_BLACK}, {P_SD_DECAY, 7, 0, C_BLACK}, {P_SD_CUTOFF, 6, 1, C_BLACK}, {P_SD_TONE, 7, 1, C_BLACK},
-    {P_SD_FMODE, 6, 2, C_SWITCH}, {P_SD_RES, 7, 2, C_SWITCH}, {P_SD_BLEND, 6, 3, C_BLACK}, {P_SD_LEVEL, 7, 3, C_WHITE},
+    {P_SD_PITCH, 6, 0, C_HERO}, {P_SD_DECAY, 7, 0, C_BLACK}, {P_SD_CUTOFF, 6, 1, C_BLACK}, {P_SD_TONE, 7, 1, C_BLACK},
+    {P_SD_FMODE, 6, 2, C_SWITCH}, {P_SD_RES, 7, 2, C_SWITCH}, {P_SD_BLEND, 6, 3, C_BLACK}, {P_SD_LEVEL, 6.5f, 4, C_WHITE},
     /* CLAP */
-    {P_CP_PITCH, 8, 0, C_BLACK}, {P_CP_SUSTAIN, 9, 0, C_BLACK}, {P_CP_CUTOFF, 8, 1, C_BLACK}, {P_CP_RDECAY, 9, 1, C_BLACK},
-    {P_CP_REV, 8, 2, C_SWITCH}, {P_CP_FILT, 9, 2, C_SWITCH}, {P_CP_LEVEL, 9, 3, C_WHITE},
+    {P_CP_PITCH, 8, 0, C_HERO}, {P_CP_SUSTAIN, 9, 0, C_BLACK}, {P_CP_CUTOFF, 8, 1, C_BLACK}, {P_CP_RDECAY, 9, 1, C_BLACK},
+    {P_CP_REV, 8, 2, C_SWITCH}, {P_CP_FILT, 9, 2, C_SWITCH}, {P_CP_LEVEL, 8.5f, 4, C_WHITE},
     /* RIMSHOT */
-    {P_RS_PITCH, 10, 0, C_BLACK}, {P_RS_MDECAY, 11, 0, C_BLACK}, {P_RS_CUTOFF, 10, 1, C_BLACK}, {P_RS_RES, 11, 1, C_BLACK},
-    {P_RS_MODE, 10, 2, C_SWITCH}, {P_RS_FILT, 11, 2, C_SWITCH}, {P_RS_FMOD, 10, 3, C_BLACK}, {P_RS_LEVEL, 11, 3, C_WHITE},
+    {P_RS_PITCH, 10, 0, C_HERO}, {P_RS_MDECAY, 11, 0, C_BLACK}, {P_RS_CUTOFF, 10, 1, C_BLACK}, {P_RS_RES, 11, 1, C_BLACK},
+    {P_RS_MODE, 10, 2, C_SWITCH}, {P_RS_FILT, 11, 2, C_SWITCH}, {P_RS_FMOD, 10, 3, C_BLACK}, {P_RS_LEVEL, 10.5f, 4, C_WHITE},
     /* HIHATS */
     {P_HH_DECAY, 12, 0, C_BLACK}, {P_HH_CUTOFF, 13, 0, C_BLACK}, {P_HH_MODE, 12, 2, C_SWITCH}, {P_HH_FILT, 13, 2, C_SWITCH},
-    {P_OH_LEVEL, 12, 3, C_WHITE}, {P_CH_LEVEL, 13, 3, C_WHITE},
+    {P_OH_LEVEL, 12, 4, C_WHITE}, {P_CH_LEVEL, 13, 4, C_WHITE},
     /* CYMBALS */
     {P_CR_PITCH, 14, 0, C_BLACK}, {P_RD_PITCH, 15, 0, C_BLACK}, {P_CR_DECAY, 14, 1, C_BLACK}, {P_RD_DECAY, 15, 1, C_BLACK},
-    {P_CY_SELECT, 14, 2, C_SELECT}, {P_RD_LOOP, 15, 2, C_SWITCH}, {P_CR_LEVEL, 14, 3, C_WHITE}, {P_RD_LEVEL, 15, 3, C_WHITE},
+    {P_CY_SELECT, 14, 2, C_SELECT}, {P_RD_LOOP, 15, 2, C_SWITCH}, {P_CR_LEVEL, 14, 4, C_WHITE}, {P_RD_LEVEL, 15, 4, C_WHITE},
     /* MASTER */
     {P_CO_GAIN, 16, 0, C_BLACK}, {P_CO_BLEND, 17, 0, C_BLACK}, {P_CO_THRESH, 16, 1, C_BLACK}, {P_CO_RATIO, 17, 1, C_BLACK},
-    {P_CO_RESP, 16, 2, C_SWITCH}, {P_DRIVE, 16, 3, C_BLACK}, {P_DRIVE_BLEND, 17, 3, C_BLACK},
+    {P_CO_RESP, 16, 2, C_SWITCH}, {P_DRIVE, 16, 3, C_BLACK}, {P_DRIVE_BLEND, 17, 3, C_BLACK}, {P_VOLUME, 16.5f, 4, C_WHITE},
 };
+/* where a control stands: its column, its row (the second column of a section a little lower) */
+float sectionStart(float col)
+{
+    float c0 = 0.0f;
+    for (const auto &sc : SECTIONS)
+        if (col >= sc.c0 - 0.01f)
+            c0 = sc.c0;
+    return c0;
+}
+juce::Point<float> ctlPos(float col, int row)
+{
+    float y = ROW[row];
+    if (row < 4 && std::fmod(col - sectionStart(col), 2.0f) > 0.5f)
+        y += STAGGER;
+    return {colX(col), y};
+}
+float ctlDia(CtlKind k) { return k == C_HERO ? 42.0f : k == C_WHITE ? 34.0f : 30.0f; }
 
 /* the function buttons: the grid at the left (two rows of five), the groups at the right */
 struct FnDef {
@@ -121,19 +141,24 @@ struct FnDef {
     const char *label, *shiftLabel;
     float x, y;
 };
+/* the left block: two rows, the lower one set half a button over (as the knobs are staggered); the groups: each
+ * button straight over a step key, four over four (PATTERN .. TAP over 5..8, ACCENT .. MICRO over 9..12, BAR over
+ * 13..16) */
+constexpr float FX0 = 62.0f, FDX = 42.0f, FROW_A = MID - 24.0f, FROW_B = MID + 22.0f;
+constexpr float stepX(int i) { return 306.0f + 66.0f * (float)i; }
 const FnDef FNS[] = {
-    {Panel::F_NONE, "SHIFT", "", 62, MID - 24}, {Panel::F_LAST, "LAST", "MASTER", 108, MID - 24},
-    {Panel::F_SCALE, "SCALE", "", 154, MID - 24}, {Panel::F_DIR, "DIR", "", 200, MID - 24},
-    {Panel::F_SHUFFLE, "SHUFFLE", "", 246, MID - 24},
-    {Panel::F_CLEAR, "CLEAR", "ALL", 62, MID + 16}, {Panel::F_MUTE, "MUTE", "", 108, MID + 16},
-    {Panel::F_SOLO, "SOLO", "", 154, MID + 16}, {Panel::F_ROLL, "ROLL", "", 200, MID + 16},
-    {Panel::F_RELOAD, "RELOAD", "WRITE", 246, MID + 16},
-    {Panel::F_PATTERN, "PATTERN", "", 586, MID + 2}, {Panel::F_BANK, "BANK", "", 632, MID + 2},
-    {Panel::F_SONG, "SONG", "CLEAR", 678, MID + 2}, {Panel::F_TAP, "TAP", "", 724, MID + 2},
-    {Panel::F_ACCENT, "ACCENT", "GLOBAL", 800, MID + 2}, {Panel::F_RATCHET, "RATCHET", "", 846, MID + 2},
-    {Panel::F_ODDS, "ODDS", "", 892, MID + 2}, {Panel::F_MICRO, "MICRO", "", 938, MID + 2},
+    {Panel::F_NONE, "SHIFT", "", FX0, FROW_A}, {Panel::F_LAST, "LAST", "MASTER", FX0 + FDX, FROW_A},
+    {Panel::F_SCALE, "SCALE", "", FX0 + 2 * FDX, FROW_A}, {Panel::F_DIR, "DIR", "", FX0 + 3 * FDX, FROW_A},
+    {Panel::F_SHUFFLE, "SHUFFLE", "", FX0 + 4 * FDX, FROW_A},
+    {Panel::F_CLEAR, "CLEAR", "ALL", FX0 + 21, FROW_B}, {Panel::F_MUTE, "MUTE", "", FX0 + 21 + FDX, FROW_B},
+    {Panel::F_SOLO, "SOLO", "", FX0 + 21 + 2 * FDX, FROW_B}, {Panel::F_ROLL, "ROLL", "", FX0 + 21 + 3 * FDX, FROW_B},
+    {Panel::F_RELOAD, "RELOAD", "WRITE", FX0 + 21 + 4 * FDX, FROW_B},
+    {Panel::F_PATTERN, "PATTERN", "", stepX(4), MID + 4}, {Panel::F_BANK, "BANK", "", stepX(5), MID + 4},
+    {Panel::F_SONG, "SONG", "CLEAR", stepX(6), MID + 4}, {Panel::F_TAP, "TAP", "", stepX(7), MID + 4},
+    {Panel::F_ACCENT, "ACCENT", "GLOBAL", stepX(8), MID + 4}, {Panel::F_RATCHET, "RATCHET", "", stepX(9), MID + 4},
+    {Panel::F_ODDS, "ODDS", "", stepX(10), MID + 4}, {Panel::F_MICRO, "MICRO", "", stepX(11), MID + 4},
 };
-constexpr float BAR_X0 = 1014.0f, BAR_DX = 46.0f;
+constexpr float BAR_X0 = 306.0f + 66.0f * 12.0f, BAR_DX = 66.0f;
 } // namespace
 
 /* ========================================================================================= Knob === */
@@ -296,8 +321,11 @@ struct Panel::Btn : juce::Component
     std::function<void()> onDown;
     juce::Image cache;
     float cacheLit = -1.0f, cacheScale = 0.0f, litNow = 0.0f;
-    Btn(float cx, float cy, uint32_t sd) : seed(sd)
+    bool round = false;                    /* a round, dark rubber button (the function buttons) */
+    Btn(float cx, float cy, uint32_t sd, bool isRound = false) : seed(sd), round(isRound)
     {
+        if (round)
+            w = h = 22.0f;
         float m = shadowMargin(h) + h * 0.35f;
         setBounds(juce::Rectangle<float>(cx - w * 0.5f - m, cy - h * 0.5f - m, w + 2 * m, h + 2 * m).getSmallestIntegerContainer());
     }
@@ -307,7 +335,8 @@ struct Panel::Btn : juce::Component
         float l = std::round(litNow * 10.0f) / 10.0f;
         if (dfui::stale(cache, cacheScale, density) || l != cacheLit) {
             const float sc = dfui::madeAt(cache, cacheScale, density);
-            cache = renderRectButton(w, h, seed, sc, LED_RED, l * 0.85f, false);
+            cache = round ? dfui::renderRoundButton(w, seed, sc, juce::Colours::transparentBlack, LED_RED, l * 0.85f, true)
+                          : renderRectButton(w, h, seed, sc, LED_RED, l * 0.85f, false);
             cacheLit = l;
             cacheScale = sc;
         }
@@ -346,6 +375,10 @@ struct Panel::Key : juce::Component
     juce::Image cache, cacheDown;
     float cacheScale = 0.0f, litNow = 0.0f;
     bool down = false;
+    bool glass = false;                    /* a backlit step key: frosted acrylic, the LED's light through all of it */
+    juce::Image glassImg;
+    float glassLit = -1.0f;
+    bool glassDown = false;
     Key(float cx, float cy, float kw, float kh, bool isDark, uint32_t sd) : w(kw), h(kh), seed(sd), dark(isDark)
     {
         float m = shadowMargin(h);
@@ -354,6 +387,20 @@ struct Panel::Key : juce::Component
     void paint(juce::Graphics &g) override
     {
         const float density = physScale(g);
+        if (glass) {
+            const float l = std::round(litNow * 16.0f) / 16.0f;
+            if (dfui::stale(glassImg, cacheScale, density) || l != glassLit || down != glassDown) {
+                const float sc = dfui::madeAt(glassImg, cacheScale, density);
+                glassImg = dfui::renderGlowKey(w, h, seed, sc, LED_AMBER, l, down ? 1.0f : 0.0f);
+                cacheScale = sc;
+                glassLit = l;
+                glassDown = down;
+            }
+            auto ctr = getLocalBounds().toFloat().getCentre();
+            g.drawImage(glassImg, juce::Rectangle<float>((float)glassImg.getWidth() / cacheScale, (float)glassImg.getHeight() / cacheScale)
+                                       .withCentre(ctr.translated(0.0f, down ? 0.5f : 0.0f)));
+            return;
+        }
         if (dfui::stale(cache, cacheScale, density)) {
             const float sc = dfui::bucket(density);
             cache = renderKey(w, h, seed, sc, dark, 0.0f);
@@ -1058,7 +1105,8 @@ void Panel::build()
     uint32_t seed = 101u;
     /* the knobs and switches of the sections */
     for (const auto &c : CONTROLS) {
-        float cx = colX(c.col) + dfui::jitter(seed, 3) * 0.4f, cy = ROW[c.row] + dfui::jitter(seed, 4) * 0.4f;
+        auto pos = ctlPos(c.col, c.row);
+        float cx = pos.x + dfui::jitter(seed, 3) * 0.4f, cy = pos.y + dfui::jitter(seed, 4) * 0.4f;
         auto *prm = proc.param(c.param);
         if (c.kind == C_SWITCH)
             switches.push_back(add<Switch>(prm, PARAMS[c.param].steps, cx, cy + 3.0f, seed));
@@ -1066,19 +1114,21 @@ void Panel::build()
             knobs.push_back(add<Knob>(prm, cx, cy + 2.0f, 30.0f, dfui::KS_BLACK_POINTER, seed, NCYMSET));
         else if (c.kind == C_WHITE)
             knobs.push_back(add<Knob>(prm, cx, cy + 2.0f, 34.0f, dfui::KS_WHITE_ROUND, seed));
+        else if (c.kind == C_HERO)
+            knobs.push_back(add<Knob>(prm, cx, cy + 2.0f, ctlDia(C_HERO), dfui::KS_BLACK_POINTER, seed));
         else
             knobs.push_back(add<Knob>(prm, cx, cy + 2.0f, 30.0f, dfui::KS_BLACK_POINTER, seed));
         seed = seed * 1664525u + 1013904223u;
     }
     /* the compressor's gain reduction LED */
-    grLed = add<Led>(colX(17), ROW[2] + 3.0f);
+    grLed = add<Led>(ctlPos(17, 2).x, ctlPos(17, 2).y + 3.0f);
     grLed->level = [this] { return proc.reduction.load() / 6.0f; };
     for (const auto &s : SECTIONS)
         headers.push_back(add<Header>(proc, s));
 
     /* the function buttons */
     for (const auto &f : FNS) {
-        auto *b = add<Btn>(f.x, f.y + 6.0f, seed);
+        auto *b = add<Btn>(f.x, f.y + 6.0f, seed, true);
         seed = seed * 1664525u + 1013904223u;
         int fid = f.fn;
         if (juce::String(f.label) == "SHIFT") {
@@ -1100,7 +1150,7 @@ void Panel::build()
     }
     /* the BAR buttons */
     for (int i = 0; i < 4; ++i) {
-        auto *b = add<Btn>(BAR_X0 + BAR_DX * (float)i, MID + 8.0f, seed + (uint32_t)i * 31u);
+        auto *b = add<Btn>(BAR_X0 + BAR_DX * (float)i, MID + 10.0f, seed + (uint32_t)i * 31u, true);
         b->lit = [this, i] {
             if (proc.bar.load() == i)
                 return 1.0f;
@@ -1116,7 +1166,6 @@ void Panel::build()
     display = add<Display>();
     data = add<Encoder>(482.0f, MID + 2.0f);
     data->onTurn = [this](int d) { dataTurn(d); };
-    knobs.push_back(add<Knob>(proc.param(P_VOLUME), 1318.0f, MID + 4.0f, 52.0f, dfui::KS_WHITE_ROUND, 7777u));
 
     /* the transport keys, the 16 step keys (black and grey in fours) */
     playKey = add<Key>(70.0f, KEYS_Y, 44.0f, 44.0f, false, 501u);
@@ -1145,7 +1194,8 @@ void Panel::build()
     tempoKey->onDown = [this] { tapTempo(); };
     for (int i = 0; i < 16; ++i) {
         bool dark = (i / 4) % 2 == 0;
-        auto *k = add<Key>(STEP_X0 + STEP_DX * (float)i, KEYS_Y, 50.0f, 46.0f, dark, 600u + (uint32_t)i * 13u);
+        auto *k = add<Key>(STEP_X0 + STEP_DX * (float)i, KEYS_Y, 48.0f, 44.0f, dark, 600u + (uint32_t)i * 13u);
+        k->glass = true;
         k->lit = [this, i] { return keyLit(i); };
         k->onDown = [this, i] { keyPressed(i); };
         keys.push_back(k);
@@ -1192,7 +1242,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
     zn.x0 = X0;
     zn.y0 = TOP + 24.0f;
     zn.x1 = X0 + CW * 18.0f;
-    zn.y1 = SECT_BOTTOM;
+    zn.y1 = BAND_TOP;
     juce::Image bg = dfui::renderFace((float)W, (float)H, sc, hot, area);
     dfui::addFingerprints(bg, sc, {{318, 540}, {612, 430}, {1060, 548}, {205, 352}, {980, 140}, {700, 355}, {1250, 430}, {470, 205},
                                    {150, 545}, {880, 552}, {1300, 470}, {420, 330}, {760, 128}, {1150, 260}}, 77u, area.getTopLeft());
@@ -1207,10 +1257,15 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
         /* the frame of the sections: a line under the names, one between each */
         g.drawLine(L0, TOP + 24.0f, L1, TOP + 24.0f, 1.3f);
         g.drawLine(L0, TOP, L1, TOP, 1.3f);
-        g.drawLine(L0, SECT_BOTTOM, L1, SECT_BOTTOM, 1.3f);
+        g.setColour(YEL.withAlpha(0.7f));
+        g.drawLine(L0, SECT_BOTTOM, L1, SECT_BOTTOM, 1.2f);
+        g.setColour(INK);
         for (int i = 0; i <= 9; ++i) {
             float x = i < 9 ? X0 + CW * SECTIONS[i].c0 : L1;
-            g.drawLine(x, TOP + 24.0f, x, SECT_BOTTOM, 1.3f);
+            g.drawLine(x, TOP + 24.0f, x, BAND_TOP, 1.3f);
+            g.setColour(YEL.withAlpha(0.45f));
+            g.drawLine(x, BAND_TOP + 6.0f, x, SECT_BOTTOM - 4.0f, 1.0f);
+            g.setColour(INK);
             g.setColour(YEL.withAlpha(0.7f));
             g.drawLine(x, TOP + 3.0f, x, TOP + 21.0f, 1.1f);
             g.setColour(INK);
@@ -1218,17 +1273,21 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
         /* the legends over the controls */
         for (const auto &c : CONTROLS) {
             const ParamDef &d = PARAMS[c.param];
-            float cx = colX(c.col), cy = ROW[c.row];
-            text(g, d.label, cx, cy - 23.0f, 8.8f, INK, true, CW - 2.0f);
+            auto pos = ctlPos(c.col, c.row);
+            float cx = pos.x, cy = pos.y;
+            const bool band = c.row == 4;
+            g.setColour(band ? YEL : INK);
+            text(g, d.label, cx, cy - ctlDia(c.kind) * 0.5f - (band ? 10.0f : c.kind == C_SELECT ? 15.0f : 8.0f), 8.8f, band ? YEL : INK, true, CW - 2.0f);
+            g.setColour(band ? YEL : INK);
             if (c.kind == C_SWITCH) {
                 /* the switch's positions: the first above, the last below, the middle to its side */
                 juce::String first = d.choices ? d.choices[0] : "OFF", last = d.choices ? d.choices[d.steps - 1] : "ON";
                 if (d.kind == K_ONOFF)
                     first = "OFF", last = "ON";
                 text(g, first, cx + 25.0f, cy - 9.0f, 7.6f, INK_SOFT, true, 44.0f);
-                text(g, last, cx + 25.0f, cy + 17.0f, 7.6f, INK_SOFT, true, 44.0f);
+                text(g, last, cx + 25.0f, cy + 15.0f, 7.6f, INK_SOFT, true, 44.0f);
                 if (d.steps == 3)
-                    text(g, d.choices[1], cx + 26.0f, cy + 4.0f, 7.6f, INK_SOFT, true, 44.0f);
+                    text(g, d.choices[1], cx + 26.0f, cy + 3.0f, 7.6f, INK_SOFT, true, 44.0f);
             } else if (c.kind == C_SELECT) {
                 /* the ten detents' numbers */
                 for (int k = 0; k < NCYMSET; ++k) {
@@ -1237,7 +1296,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
                 }
             } else {
                 /* the scale: ticks around the knob */
-                float r0 = c.kind == C_WHITE ? 20.0f : 18.5f;
+                float r0 = ctlDia(c.kind) * 0.5f + (c.kind == C_WHITE ? 3.0f : 3.5f);
                 for (int k = 0; k <= 10; ++k) {
                     float a = ((float)k / 10.0f * 2.0f - 1.0f) * KNOB_ARC;
                     float r1 = r0 + ((k == 0 || k == 5 || k == 10) ? 3.4f : 2.2f);
@@ -1245,32 +1304,31 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
                 }
             }
         }
-        text(g, "GR", colX(17), ROW[2] - 23.0f, 8.8f, INK, true);
+        text(g, "GR", ctlPos(17, 2).x, ctlPos(17, 2).y - 23.0f, 8.8f, INK, true);
 
         /* the function row: its frames, the legends above each button (SHIFT's below) */
         g.setColour(YEL);
         auto frame = [&](juce::Rectangle<float> r) { g.drawRoundedRectangle(r, 2.5f, 1.2f); };
-        frame({40.0f, MID - 50.0f, 230.0f, 92.0f});
-        frame({562.0f, MID - 28.0f, 186.0f, 62.0f});
-        frame({776.0f, MID - 28.0f, 186.0f, 62.0f});
-        frame({990.0f, MID - 28.0f, 186.0f, 62.0f});
+        frame({40.0f, MID - 46.0f, 230.0f, 98.0f});
+        /* the groups over the steps: a bracket under each four, its ends turned up */
+        for (int gi = 0; gi < 3; ++gi) {
+            float x0 = stepX(4 + gi * 4) - 26.0f, x1 = stepX(7 + gi * 4) + 26.0f, yb = MID + 32.0f;
+            g.drawLine(x0, yb, x1, yb, 1.2f);
+            g.drawLine(x0, yb, x0, yb - 6.0f, 1.2f);
+            g.drawLine(x1, yb, x1, yb - 6.0f, 1.2f);
+        }
         for (const auto &f : FNS) {
-            text(g, f.label, f.x, f.y - 9.5f, 8.2f, YEL, true, 48.0f);
+            text(g, f.label, f.x, f.y - 12.0f, 8.2f, YEL, true, f.x > 300.0f ? 62.0f : 44.0f);
             if (f.shiftLabel[0]) {
                 /* the SHIFT legends: in a box, as the second function printed */
-                auto r = juce::Rectangle<float>(40.0f, 8.0f).withCentre({f.x, f.y + 19.5f});
+                auto r = juce::Rectangle<float>(40.0f, 8.0f).withCentre({f.x, f.y + 23.0f});
                 text(g, f.shiftLabel, r.getCentreX(), r.getCentreY(), 7.0f, YEL_SOFT, true, 48.0f);
             }
         }
         for (int i = 0; i < 4; ++i)
-            text(g, "BAR " + juce::String(i + 1), BAR_X0 + BAR_DX * (float)i, MID - 9.5f, 8.2f, YEL, true, 48.0f);
+            text(g, "BAR " + juce::String(i + 1), BAR_X0 + BAR_DX * (float)i, MID - 8.0f, 8.2f, YEL, true, 60.0f);
         text(g, "DATA", 482.0f, MID - 34.0f, 8.8f, YEL, true);
         text(g, "TEMPO / VALUE", 366.0f, MID - 34.0f, 8.2f, YEL, true, 110.0f);
-        text(g, "VOLUME", 1318.0f, MID - 40.0f, 8.8f, YEL, true);
-        for (int k = 0; k <= 10; ++k) {
-            float a = ((float)k / 10.0f * 2.0f - 1.0f) * KNOB_ARC, r0 = 31.0f, r1 = r0 + (k % 5 == 0 ? 4.0f : 2.6f);
-            g.drawLine(1318.0f + std::sin(a) * r0, MID + 4.0f - std::cos(a) * r0, 1318.0f + std::sin(a) * r1, MID + 4.0f - std::cos(a) * r1, 0.9f);
-        }
 
         /* the keys: their frame, their numbers above, the voices and the second functions below */
         frame({40.0f, KEYS_Y - 38.0f, 222.0f, 94.0f});
@@ -1367,8 +1425,12 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
             seam(juce::Rectangle<float>(k->w, k->h).withCentre(k->getBounds().toFloat().getCentre()), 0.22f);
         for (auto *k : {playKey, recKey, tempoKey})
             seam(juce::Rectangle<float>(k->w, k->h).withCentre(k->getBounds().toFloat().getCentre()), 0.22f);
-        for (auto *b : buttons)
-            seam(juce::Rectangle<float>(b->w, b->h).withCentre(b->getBounds().toFloat().getCentre()), 0.2f);
+        for (auto *b : buttons) {
+            if (b->round)
+                ringAt(b->getBounds().toFloat().getCentre(), b->w * 0.5f + 1.0f, 0.24f);
+            else
+                seam(juce::Rectangle<float>(b->w, b->h).withCentre(b->getBounds().toFloat().getCentre()), 0.2f);
+        }
     }
     /* the scratches, the dust (on the metal, not the cheeks) */
     auto metal = juce::Rectangle<float>(dfui::WOOD, 0.0f, (float)W - 2.0f * dfui::WOOD, (float)H);
