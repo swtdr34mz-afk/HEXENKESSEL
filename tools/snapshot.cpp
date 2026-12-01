@@ -138,7 +138,7 @@ int main(int argc, char **argv)
             panel.poll();
         };
         auto key = [](int i) { return 306.0f + (float)i * 66.0f; };
-        const float KY = 500.0f, ROW1 = 386.0f, ROW2 = 432.0f, GRP = 414.0f;
+        const float KY = 566.0f, ROW1 = 452.0f, ROW2 = 498.0f, GRP = 480.0f;
         int fails = 0;
         auto check = [&](bool ok, const char *what) {
             if (!ok) {
@@ -152,7 +152,7 @@ int main(int argc, char **argv)
         click(62, ROW1);                                          /* SHIFT + key 4: the snare selected */
         click(key(3), KY);
         check(q.selInst.load() == hk::I_SD, "SHIFT + key 4 selects the snare");
-        click(663, 300);                                          /* a click in the CLAP's free space selects it */
+        click(700, 236);                                          /* a click in the CLAP's free space selects it */
         check(q.selInst.load() == hk::I_CP, "a click in a section selects its voice");
         click(104, ROW1);                                         /* LAST + key 12: 12 steps */
         click(key(11), KY);

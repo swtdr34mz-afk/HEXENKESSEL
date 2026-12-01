@@ -44,11 +44,11 @@ constexpr float KNOB_ARC = 2.618f;            /* +-150 degrees */
 constexpr float X0 = 40.0f, CW = 1320.0f / 18.0f;
 /* four rows of sound in the yellow field (the right-hand knobs of a section set a little lower: staggered), and the
  * mixer strip below it in the night blue: each voice's LEVEL */
-constexpr float ROW[5] = {100.0f, 152.0f, 202.0f, 252.0f, 322.0f};
-constexpr float STAGGER = 10.0f, BAND_TOP = 284.0f;
-constexpr float TOP = 40.0f, SECT_BOTTOM = 352.0f;
-constexpr float MID = 404.0f;                 /* the function row */
-constexpr float KEYS_Y = 500.0f;              /* the keys */
+constexpr float ROW[5] = {108.0f, 172.0f, 236.0f, 300.0f, 386.0f};
+constexpr float STAGGER = 12.0f, BAND_TOP = 338.0f;
+constexpr float TOP = 40.0f, SECT_BOTTOM = 418.0f;
+constexpr float MID = 470.0f;                 /* the function row */
+constexpr float KEYS_Y = 566.0f;              /* the keys */
 constexpr float STEP_X0 = 306.0f, STEP_DX = 66.0f;
 
 float colX(float c) { return X0 + CW * (c + 0.5f); }
@@ -103,13 +103,13 @@ const Ctl CONTROLS[] = {
     {P_SD_FMODE, 6, 2, C_SWITCH}, {P_SD_RES, 7, 2, C_SWITCH}, {P_SD_BLEND, 6, 3, C_BLACK}, {P_SD_LEVEL, 6.5f, 4, C_WHITE},
     /* CLAP */
     {P_CP_PITCH, 8, 0, C_HERO}, {P_CP_SUSTAIN, 9, 0, C_BLACK}, {P_CP_CUTOFF, 8, 1, C_BLACK}, {P_CP_RDECAY, 9, 1, C_BLACK},
-    {P_CP_REV, 8, 2, C_SWITCH}, {P_CP_FILT, 9, 2, C_SWITCH}, {P_CP_LEVEL, 8.5f, 4, C_WHITE},
+    {P_CP_REV, 8, 3, C_SWITCH}, {P_CP_FILT, 9, 3, C_SWITCH}, {P_CP_LEVEL, 8.5f, 4, C_WHITE},
     /* RIMSHOT */
     {P_RS_PITCH, 10, 0, C_HERO}, {P_RS_MDECAY, 11, 0, C_BLACK}, {P_RS_CUTOFF, 10, 1, C_BLACK}, {P_RS_RES, 11, 1, C_BLACK},
     {P_RS_MODE, 10, 2, C_SWITCH}, {P_RS_FILT, 11, 2, C_SWITCH}, {P_RS_FMOD, 10, 3, C_BLACK}, {P_RS_LEVEL, 10.5f, 4, C_WHITE},
     /* HIHATS */
-    {P_HH_PITCH, 12, 0, C_HERO}, {P_HH_DECAY, 13, 0, C_BLACK}, {P_HH_CUTOFF, 12, 1, C_BLACK}, {P_HH_FILT, 13, 1, C_SWITCH},
-    {P_HH_MODE, 12, 2, C_SWITCH},
+    {P_HH_PITCH, 12, 0, C_HERO}, {P_HH_DECAY, 13, 0, C_BLACK}, {P_HH_CUTOFF, 13, 1, C_BLACK},
+    {P_HH_MODE, 12, 3, C_SWITCH}, {P_HH_FILT, 13, 3, C_SWITCH},
     {P_OH_LEVEL, 12, 4, C_WHITE}, {P_CH_LEVEL, 13, 4, C_WHITE},
     /* CYMBALS */
     {P_CR_PITCH, 14, 0, C_BLACK}, {P_RD_PITCH, 15, 0, C_BLACK}, {P_CR_DECAY, 14, 1, C_BLACK}, {P_RD_DECAY, 15, 1, C_BLACK},
@@ -133,6 +133,14 @@ juce::Point<float> ctlPos(float col, int row)
     if (row < 4 && std::fmod(col - sectionStart(col), 2.0f) > 0.5f)
         y += STAGGER;
     return {colX(col), y};
+}
+/* a switch stands a little left of its column, its positions printed to its right (clear of the section's line) */
+juce::Point<float> ctlPlace(const Ctl &c)
+{
+    auto p = ctlPos(c.col, c.row);
+    if (c.kind == C_SWITCH)
+        p.x -= std::fmod(c.col - sectionStart(c.col), 2.0f) > 0.5f ? 12.0f : 8.0f;
+    return p;
 }
 float ctlDia(CtlKind k) { return k == C_HERO ? 42.0f : k == C_WHITE ? 34.0f : 30.0f; }
 
@@ -1106,7 +1114,7 @@ void Panel::build()
     uint32_t seed = 101u;
     /* the knobs and switches of the sections */
     for (const auto &c : CONTROLS) {
-        auto pos = ctlPos(c.col, c.row);
+        auto pos = ctlPlace(c);
         float cx = pos.x + dfui::jitter(seed, 3) * 0.4f, cy = pos.y + dfui::jitter(seed, 4) * 0.4f;
         auto *prm = proc.param(c.param);
         if (c.kind == C_SWITCH)
@@ -1274,22 +1282,23 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
         /* the legends over the controls */
         for (const auto &c : CONTROLS) {
             const ParamDef &d = PARAMS[c.param];
-            auto pos = ctlPos(c.col, c.row);
+            auto pos = ctlPlace(c);
             float cx = pos.x, cy = pos.y;
             const bool band = c.row == 4;
             g.setColour(band ? YEL : INK);
             /* (the SELECT's legend under it: its numbers take the place above) */
-            text(g, d.label, cx, c.kind == C_SELECT ? cy + 38.0f : cy - ctlDia(c.kind) * 0.5f - (band ? 10.0f : 8.0f), 8.8f, band ? YEL : INK, true, CW - 2.0f);
+            text(g, d.label, ctlPos(c.col, c.row).x, c.kind == C_SELECT ? cy + 38.0f : cy - ctlDia(c.kind) * 0.5f - 14.0f, 8.8f, band ? YEL : INK, true, CW - 2.0f);
             g.setColour(band ? YEL : INK);
             if (c.kind == C_SWITCH) {
                 /* the switch's positions: the first above, the last below, the middle to its side */
+                const float side = 1.0f;
                 juce::String first = d.choices ? d.choices[0] : "OFF", last = d.choices ? d.choices[d.steps - 1] : "ON";
                 if (d.kind == K_ONOFF)
                     first = "OFF", last = "ON";
-                text(g, first, cx + 25.0f, cy - 9.0f, 7.6f, INK_SOFT, true, 44.0f);
-                text(g, last, cx + 25.0f, cy + 15.0f, 7.6f, INK_SOFT, true, 44.0f);
+                text(g, first, cx + side * 31.0f, cy - 9.0f, 7.6f, INK_SOFT, true, 44.0f);
+                text(g, last, cx + side * 31.0f, cy + 15.0f, 7.6f, INK_SOFT, true, 44.0f);
                 if (d.steps == 3)
-                    text(g, d.choices[1], cx + 26.0f, cy + 3.0f, 7.6f, INK_SOFT, true, 44.0f);
+                    text(g, d.choices[1], cx + side * 32.0f, cy + 3.0f, 7.6f, INK_SOFT, true, 44.0f);
             } else if (c.kind == C_SELECT) {
                 /* the ten detents' numbers */
                 for (int k = 0; k < NCYMSET; ++k) {
@@ -1306,7 +1315,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
                 }
             }
         }
-        text(g, "GR", ctlPos(17, 2).x, ctlPos(17, 2).y - 23.0f, 8.8f, INK, true);
+        text(g, "GR", ctlPos(17, 2).x, ctlPos(17, 2).y - 20.0f, 8.8f, INK, true);
 
         /* the function row: its frames, the legends above each button (SHIFT's below) */
         g.setColour(YEL);

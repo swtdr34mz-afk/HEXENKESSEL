@@ -28,7 +28,7 @@ class Panel : public juce::Component, private juce::Timer
 public:
     /* the parameter (or the label) of the control c (tooltips: SwtdHelp.h) */
     static juce::AudioProcessorParameter *tipParam(juce::Component &c, juce::String &label);
-    static constexpr int W = 1400, H = 610;
+    static constexpr int W = 1400, H = 676;
     explicit Panel(HexenkesselProcessor &);
     ~Panel() override;
     void paint(juce::Graphics &) override;
