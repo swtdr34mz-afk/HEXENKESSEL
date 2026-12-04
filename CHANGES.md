@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.5.7
 - HATS and CYMBALS: a button for each of their two voices in the name bar (CLOSED / OPEN, CRASH / RIDE) - click one to pick that voice for the steps; the magnifier between them zooms the section
 
 ## 0.5.6
