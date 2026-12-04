@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.5.6
 - Fix: Fast swipes on the phone remote no longer make a knob jump back and forth on a busy Wi-Fi.
 
 ## 0.5.5
