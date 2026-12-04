@@ -681,7 +681,27 @@ struct Panel::Header : juce::Component
     {
         float x0 = X0 + CW * s.c0, w = CW * s.cols;
         setBounds(juce::Rectangle<float>(x0 + 3.0f, TOP + 2.0f, w - 6.0f, 20.0f).getSmallestIntegerContainer());
-        setInterceptsMouseClicks(false, false);   /* (a click on the name zooms: the section zoom's tab is over it) */
+        /* (a click on the name zooms: the section zoom's tab is over it; a section of two voices has a button for
+           each instead, the zoom's magnifier between them) */
+        setInterceptsMouseClicks(inst2 >= 0, false);
+        if (inst2 >= 0)
+            setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    }
+    std::function<void(int)> onPick;
+    juce::Rectangle<float> half(bool right) const
+    {
+        auto b = getLocalBounds().toFloat();
+        const float gap = 13.0f;
+        return right ? b.withLeft(b.getCentreX() + gap) : b.withRight(b.getCentreX() - gap);
+    }
+    void mouseDown(const juce::MouseEvent &e) override
+    {
+        if (inst2 < 0 || e.mods.isPopupMenu() || !onPick)
+            return;
+        if (half(false).contains(e.position))
+            onPick(inst);
+        else if (half(true).contains(e.position))
+            onPick(inst2);
     }
     void paint(juce::Graphics &g) override
     {
@@ -695,14 +715,27 @@ struct Panel::Header : juce::Component
         };
         if (inst2 < 0)
             draw(b, name, sel);
-        else if (!sel && !sel2)
-            text(g, name, b.getCentreX(), b.getCentreY() + 0.5f, 12.5f, YEL, true, b.getWidth());
         else {
-            /* one of its two voices selected: the name gives way to both voices' names, the selected one lit */
-            auto l = b.withWidth(b.getWidth() * 0.5f), r = l.withX(b.getCentreX());
-            bool hats = inst == I_CH;
-            draw(l, hats ? "CLOSED" : "CRASH", sel);
-            draw(r, hats ? "OPEN" : "RIDE", sel2);
+            /* two voices: a button for each (the selected one lit, the other outlined), the magnifier between */
+            const bool hats = inst == I_CH;
+            for (int k = 0; k < 2; ++k) {
+                auto r = half(k == 1);
+                const bool on = k == 0 ? sel : sel2;
+                if (on) {
+                    g.setColour(YEL);
+                    g.fillRoundedRectangle(r.reduced(1.0f, 2.0f), 2.0f);
+                } else {
+                    g.setColour(YEL.withAlpha(0.55f));
+                    g.drawRoundedRectangle(r.reduced(1.5f, 2.5f), 2.0f, 1.0f);
+                }
+                text(g, k == 0 ? (hats ? "CLOSED" : "CRASH") : (hats ? "OPEN" : "RIDE"), r.getCentreX(), r.getCentreY() + 0.5f, 10.0f,
+                     on ? NIGHT : YEL, true, r.getWidth() - 2.0f);
+            }
+            const float d = 9.0f;
+            juce::Point<float> c(b.getCentreX() - 1.0f, b.getCentreY() - 1.0f);
+            g.setColour(YEL.withAlpha(0.85f));
+            g.drawEllipse(juce::Rectangle<float>(d, d).withCentre(c), 1.4f);
+            g.drawLine(c.x + d * 0.36f, c.y + d * 0.36f, c.x + d * 0.75f, c.y + d * 0.75f, 1.8f);
         }
     }
     void update()
@@ -1134,6 +1167,11 @@ void Panel::build()
     grLed->level = [this] { return proc.reduction.load() / 6.0f; };
     for (const auto &s : SECTIONS)
         headers.push_back(add<Header>(proc, s));
+        headers.back()->onPick = [this](int which) {
+            proc.selInst = which;
+            proc.hit(which, 0.85f, false);
+            say(INST_SHORT[which]);
+        };
 
     /* the function buttons */
     for (const auto &f : FNS) {
@@ -1479,7 +1517,8 @@ std::vector<szoom::Section> Panel::zoomSections() const
     for (const auto &s : SECTIONS) {
         float x0 = X0 + CW * s.c0, w = CW * s.cols;
         auto area = juce::Rectangle<float>(x0, TOP, w, SECT_BOTTOM - TOP);
-        auto tab = szoom::tabFor(s.name, font(12.5f, true), x0, TOP + 4.0f, 16.0f, juce::Justification::horizontallyCentred, w);
+        auto tab = s.inst2 >= 0 ? juce::Rectangle<float>(x0 + w * 0.5f - 11.0f, TOP + 3.0f, 22.0f, 18.0f)   /* (the magnifier between the two voices) */
+                                : szoom::tabFor(s.name, font(12.5f, true), x0, TOP + 4.0f, 16.0f, juce::Justification::horizontallyCentred, w);
         v.push_back({area, tab});
     }
     return v;
