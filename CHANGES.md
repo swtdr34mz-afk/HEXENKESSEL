@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.5.9
 - No more crackle when turning a LEVEL knob (by mouse, MIDI controller or the phone remote): the levels and the master's drive and compressor amounts now glide smoothly to their new value
 
 ## 0.5.8
