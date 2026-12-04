@@ -73,6 +73,10 @@ public:
 private:
     float sr = 48000.0f;
     float par[NPARAM] = {};
+    /* what the voices hear: par, with the levels and the master's amounts glided over ~15 ms (a knob turned by
+     * mouse, MIDI or the phone never steps the sound - no crackle) */
+    float ps[NPARAM] = {};
+    float glide = 0.001f;
     Bd1 bd1;
     Bd2 bd2;
     Machine mach;

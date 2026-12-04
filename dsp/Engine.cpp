@@ -132,6 +132,9 @@ void Engine::reset()
     for (auto &l : lvl)
         l = 0.0f;
     gainSm = par[P_VOLUME] * par[P_VOLUME] * 2.0f;
+    glide = 1.0f - std::exp(-1.0f / (0.015f * sr));
+    for (int i = 0; i < NPARAM; ++i)
+        ps[i] = par[i];
 }
 
 void Engine::play(int inst, Hit h)
@@ -267,8 +270,24 @@ bool Engine::record(int inst, const Hit &h, double ppq, bool quantize)
     return true;
 }
 
+namespace
+{
+const int GLIDED[] = {P_BD1_LEVEL, P_BD2_LEVEL, P_MA_LEVEL, P_MA_NLEVEL, P_SD_LEVEL, P_CP_LEVEL, P_RS_LEVEL, P_CH_LEVEL,
+                      P_OH_LEVEL, P_CR_LEVEL, P_RD_LEVEL, P_DRIVE, P_DRIVE_BLEND, P_CO_GAIN, P_CO_BLEND};
+bool glided(int p)
+{
+    for (int g : GLIDED)
+        if (g == p)
+            return true;
+    return false;
+}
+} // namespace
+
 void Engine::renderOne(float &outL, float &outR)
 {
+    for (int g : GLIDED)
+        ps[g] += (par[g] - ps[g]) * glide;
+    const float *par = ps;   /* (from here on: the glided view) */
     float y[NINST];
     y[I_BD1] = bd1.tick(par);
     y[I_BD2] = bd2.tick(par);
@@ -336,6 +355,9 @@ void Engine::renderOne(float &outL, float &outR)
 
 void Engine::process(float *L, float *R, int n, const Transport &t)
 {
+    for (int i = 0; i < NPARAM; ++i)   /* (the rest as they are; the glided ones move in renderOne) */
+        if (!glided(i))
+            ps[i] = par[i];
     nev = 0;
     running = t.playing && t.bpm > 1.0;
     if (running) {

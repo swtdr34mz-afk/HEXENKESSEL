@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- No more crackle when turning a LEVEL knob (by mouse, MIDI controller or the phone remote): the levels and the master's drive and compressor amounts now glide smoothly to their new value
 
 ## 0.5.8
 - The CRASH / RIDE and CLOSED / OPEN buttons in the name bar now pick their voice when you click the name itself (before, only the yellow below reacted)
