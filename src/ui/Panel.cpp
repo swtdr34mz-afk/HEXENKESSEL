@@ -1165,13 +1165,14 @@ void Panel::build()
     /* the compressor's gain reduction LED */
     grLed = add<Led>(ctlPos(17, 2).x, ctlPos(17, 2).y + 3.0f);
     grLed->level = [this] { return proc.reduction.load() / 6.0f; };
-    for (const auto &s : SECTIONS)
+    for (const auto &s : SECTIONS) {
         headers.push_back(add<Header>(proc, s));
         headers.back()->onPick = [this](int which) {
             proc.selInst = which;
             proc.hit(which, 0.85f, false);
             say(INST_SHORT[which]);
         };
+    }
 
     /* the function buttons */
     for (const auto &f : FNS) {
@@ -1510,6 +1511,8 @@ void Panel::paint(juce::Graphics &g)
         zg.drawImage(img, part);
     }, dfui::inMotion());
 }
+
+juce::Point<float> Panel::crashButtonProbe() { return {X0 + CW * 14.0f + 32.0f, TOP + 12.0f}; }
 
 std::vector<szoom::Section> Panel::zoomSections() const
 {

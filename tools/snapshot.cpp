@@ -219,6 +219,23 @@ int main(int argc, char **argv)
         he->getZoom().zoomTo(2);
         bool in = he->getZoom().zoomedSection() == 2 && he->getPanel().getTransform().mat00 > (float)e->getWidth() / hkui::Panel::W * 1.5f;
         he->getZoom().zoomTo(-1);
+        {
+            /* the two-voice buttons in the name bar: what a click on CRASH's name meets */
+            auto &pn = he->getPanel();
+            e->setVisible(true);
+            juce::Point<int> at = e->getLocalPoint(&pn, juce::Point<float>(hkui::Panel::crashButtonProbe())).roundToInt();
+            auto *c = e->getComponentAt(at);
+            bool picked = false;
+            if (c != nullptr) {
+                auto lp = c->getLocalPoint(e.get(), at.toFloat());
+                juce::MouseEvent me(juce::Desktop::getInstance().getMainMouseSource(), lp, {}, juce::MouseInputSource::defaultPressure,
+                                    0.0f, 0.0f, 0.0f, 0.0f, c, c, juce::Time::getCurrentTime(), lp, juce::Time::getCurrentTime(), 1, false);
+                proc.selInst = 0;
+                c->mouseDown(me);
+                picked = proc.selInst.load() == hk::I_CR;
+            }
+            std::printf("name-bar test: %s (%s)\n", picked ? "passed" : "FAILED", c != nullptr ? typeid(*c).name() : "none");
+        }
         std::printf("zoom test: %s (%d sections)\n", in && he->getZoom().zoomedSection() < 0 ? "passed" : "FAILED", (int)he->getZoom().getSections().size());
         if (!in)
             return 1;

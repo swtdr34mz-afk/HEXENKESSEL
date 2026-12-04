@@ -35,6 +35,7 @@ public:
     void poll();                                   /* the live parts brought up to date (the timer's work) */
     void mouseDown(const juce::MouseEvent &) override;
     std::vector<szoom::Section> zoomSections() const;
+    static juce::Point<float> crashButtonProbe();   /* (for the tests: the middle of the CRASH button) */
     szoom::Sharp sharp;                            /* (the section zoom: the shown section drawn sharp) */
 
     struct Knob;
