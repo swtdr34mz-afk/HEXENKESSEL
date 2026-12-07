@@ -8,6 +8,9 @@ Discord post follow.
 
 ## Unreleased
 
+<!-- no-announce -->
+- Mac installer: the VST3 now goes into /Library/Audio/Plug-Ins/VST3/SWTDR34MZ (same as P0RT4L); an older copy right in VST3 is removed, so the DAW does not list it twice.
+
 ## 0.5.9
 - No more crackle when turning a LEVEL knob (by mouse, MIDI controller or the phone remote): the levels and the master's drive and compressor amounts now glide smoothly to their new value
 
