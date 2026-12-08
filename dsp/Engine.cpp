@@ -303,6 +303,15 @@ void Engine::renderOne(float &outL, float &outR)
     float l = 0.0f, r = 0.0f;
     for (int i = 0; i < NINST; ++i) {
         float v = y[i] * 0.6f;         /* the mix's headroom */
+        if (sep[i] != nullptr) {       /* (OUTS: the drum on its own output, dry, VOLUME with it; SPLIT: only there) */
+            float a = std::fabs(v * gainSm);
+            sep[i][sepPos] = a > 0.7f ? std::copysign(0.7f + 0.3f * std::tanh((a - 0.7f) / 0.3f), v) : v * gainSm;
+            if (sepOnly) {
+                float m = std::fabs(v);
+                lvl[i] = m > lvl[i] ? m : lvl[i] * 0.9997f;
+                continue;
+            }
+        }
         l += v * (1.0f - PAN[i]);
         r += v * (1.0f + PAN[i]);
         float a = std::fabs(v);
@@ -450,6 +459,7 @@ void Engine::process(float *L, float *R, int n, const Transport &t)
             ++e;
         }
         float l, r;
+        sepPos = sepAt + s;
         renderOne(l, r);
         if (R) {
             L[s] = l;

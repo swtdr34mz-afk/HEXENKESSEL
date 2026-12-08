@@ -62,6 +62,12 @@ public:
     std::atomic<bool> uiScaleSet{false};
     /* the sequencer's live controls from the panel */
     std::atomic<bool> recording{false}, unquantized{false}, followHost{true}, songMode{false}, songStop{false};
+    /* the drum update: OUTS (MIX: every drum in the main mix, the own outputs silent; SPLIT: a drum with its own
+       output only there), the MIDI map (GM, or the old 36..45), DAWLESS (the sequencer plays) or DAW (the sequencer
+       quiet: the DAW plays the drums by MIDI notes) */
+    std::atomic<bool> splitOuts{false}, gmMap{true}, dawMode{false};
+    int noteOf(int inst) const { return gmMap.load() ? hk::INST_GM[inst] : hk::INST_NOTE[inst]; }
+    static BusesProperties buses();
     std::atomic<uint32_t> muteMask{0}, soloMask{0}, rollMask{0};
     std::atomic<bool> rollOn{false};
     std::atomic<int> rollRate{1};                /* 0 1/8, 1 1/16, 2 1/32 */

@@ -109,7 +109,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout HexenkesselProcessor::create
 }
 
 HexenkesselProcessor::HexenkesselProcessor()
-    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+    : AudioProcessor(buses()),
       apvts(*this, nullptr, "HEXENKESSEL", createLayout()), engine(std::make_unique<Engine>())
 {
     for (int p = 0; p < NPARAM; ++p)
@@ -306,10 +306,26 @@ uint32_t HexenkesselProcessor::silenced() const
     return m;
 }
 
+/* the main output and, switched off until the host turns them on, a stereo output for each drum */
+juce::AudioProcessor::BusesProperties HexenkesselProcessor::buses()
+{
+    auto b = BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true);
+    for (int i = 0; i < NINST; ++i)
+        b = b.withOutput(INST_NAME[i], juce::AudioChannelSet::stereo(), false);
+    return b;
+}
+
 bool HexenkesselProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
 {
     auto o = layouts.getMainOutputChannelSet();
-    return o == juce::AudioChannelSet::stereo() || o == juce::AudioChannelSet::mono();
+    if (o != juce::AudioChannelSet::stereo() && o != juce::AudioChannelSet::mono())
+        return false;
+    for (int b = 1; b < layouts.outputBuses.size(); ++b) {
+        auto s = layouts.getChannelSet(false, b);
+        if (!s.isDisabled() && s != juce::AudioChannelSet::stereo() && s != juce::AudioChannelSet::mono())
+            return false;
+    }
+    return true;
 }
 
 void HexenkesselProcessor::prepareToPlay(double sampleRate, int)
@@ -345,14 +361,14 @@ void HexenkesselProcessor::handleMidi(const juce::MidiMessage &m)
 {
     if (m.isNoteOff()) {
         for (int i = 0; i < NINST; ++i)
-            if (m.getNoteNumber() == INST_NOTE[i])
+            if (m.getNoteNumber() == noteOf(i))
                 heldNotes &= ~(1u << i);
         return;
     }
     if (!m.isNoteOn())
         return;
     for (int i = 0; i < NINST; ++i)
-        if (m.getNoteNumber() == INST_NOTE[i]) {
+        if (m.getNoteNumber() == noteOf(i)) {
             Hit h;
             int v = m.getVelocity();
             h.vel = (float)v / 127.0f;
@@ -404,7 +420,7 @@ bool HexenkesselProcessor::dragTake(swtd::drag::Take &t)
             continue;
         swtd::drag::Note n;
         n.beat = (double)(h.at - len) * spb;
-        n.note = INST_NOTE[h.inst];
+        n.note = noteOf(h.inst);
         n.vel = h.h.accent ? 127 : juce::jlimit(1, 126, (int)std::lround(h.h.vel * 100.0f));
         n.len = 0.0625;
         t.notes.push_back(n);
@@ -436,6 +452,10 @@ void HexenkesselProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::
         }
     if (wrapperType == wrapperType_Standalone || !followHost.load())
         hostPlay = false;
+    if (dawMode.load()) {                        /* (DAW: the sequencer quiet, the notes play the drums) */
+        hostPlay = false;
+        internalPlay.store(false);
+    }
     if (hostPlay) {
         t.playing = true;
         t.ppq = hostPpq;
@@ -470,13 +490,30 @@ void HexenkesselProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::
             }
         }
     }
-    float *L = buffer.getWritePointer(0);
-    float *R = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
+    auto mainOut = getBusBuffer(buffer, false, 0);
+    float *L = mainOut.getWritePointer(0);
+    float *R = mainOut.getNumChannels() > 1 ? mainOut.getWritePointer(1) : nullptr;
+    /* OUTS: MIX - every drum in the main mix and the own outputs silent (a host that sums them, like Logic's collapsed
+       multi-output channel, would play them twice); SPLIT - a drum with its own output switched on goes there only */
+    for (int i = 0; i < NINST; ++i) {
+        e.sep[i] = nullptr;
+        if (i + 1 < getBusCount(false) && getBus(false, i + 1)->isEnabled()) {
+            auto o = getBusBuffer(buffer, false, i + 1);
+            if (o.getNumChannels() > 0) {
+                o.clear();
+                if (splitOuts.load())
+                    e.sep[i] = o.getWritePointer(0);
+            }
+        }
+    }
+    e.sepOnly = splitOuts.load();
+    e.sepAt = 0;
     const double spb = t.bpm / 60.0 / getSampleRate();
     const juce::SpinLock::ScopedTryLockType lock(patLock);
     if (!lock.isLocked()) {
         /* the panel is writing a pattern this instant: this block plays nothing new from the sequencer */
         Transport idle;
+        e.sepAt = 0;
         e.process(L, R, n, idle);
     } else {
         blockPpq = t.ppq;
@@ -503,6 +540,7 @@ void HexenkesselProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::
             if (pos > at) {
                 Transport seg = t;
                 seg.ppq = t.ppq + at * spb;
+                e.sepAt = at;
                 e.process(L + at, R ? R + at : nullptr, pos - at, seg);
                 at = pos;
             }
@@ -512,9 +550,17 @@ void HexenkesselProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::
         if (at < n) {
             Transport seg = t;
             seg.ppq = t.ppq + at * spb;
+            e.sepAt = at;
             e.process(L + at, R ? R + at : nullptr, n - at, seg);
         }
     }
+    /* a drum's own output: its sound on both sides */
+    for (int i = 0; i < NINST; ++i)
+        if (e.sep[i] != nullptr) {
+            auto o = getBusBuffer(buffer, false, i + 1);
+            for (int c = 1; c < o.getNumChannels(); ++c)
+                o.copyFrom(c, 0, o, 0, 0, n);
+        }
     if (t.playing && !hostPlay)
         internalPpq += n * spb;
     /* the song's end with STOP: the panel's own clock stops */
@@ -558,6 +604,9 @@ void HexenkesselProcessor::getStateInformation(juce::MemoryBlock &destData)
     xml->setAttribute("song", sg.joinIntoString(","));
     xml->setAttribute("songStop", songStop.load());
     xml->setAttribute("kit", currentKit.load());
+    xml->setAttribute("outs", splitOuts.load() ? "SPLIT" : "MIX");
+    xml->setAttribute("midimap", gmMap.load() ? "GM" : "OLD");
+    xml->setAttribute("mode", dawMode.load() ? "DAW" : "DAWLESS");
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("uiScaleSet", uiScaleSet.load());
     copyXmlToBinary(*xml, destData);
@@ -612,6 +661,11 @@ void HexenkesselProcessor::setStateInformation(const void *data, int sizeInBytes
     xml->removeAttribute("uiScaleSet");
     int kit = xml->getIntAttribute("kit", 0);
     xml->removeAttribute("kit");
+    splitOuts = xml->getStringAttribute("outs", "MIX") == "SPLIT";
+    gmMap = xml->getStringAttribute("midimap", "OLD") == "GM";   /* (a project from before keeps the old map) */
+    dawMode = xml->getStringAttribute("mode", "DAWLESS") == "DAW";
+    for (auto *a : {"outs", "midimap", "mode"})
+        xml->removeAttribute(a);
     apvts.replaceState(juce::ValueTree::fromXml(*xml));
     /* every parameter set to the value the project saved - also where the tree did not change (a switch the host
      * had left between its positions would otherwise stay there) */

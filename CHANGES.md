@@ -7,6 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+[minor] New: individual outputs - every drum has its own stereo output (switch it on in your DAW). OUTS in the top bar: MIX keeps every drum in the main mix too, SPLIT plays a drum with its own output only there. (Thanks Manu Mistral for the idea!)
+- New: MIDI notes follow the General MIDI drum map (Kick 36, Snare 38, Clap 39, Closed Hat 42, Open Hat 46, Crash 49, Ride 51 ...), so pad controllers and drum racks play the right drums right away. MIDI in the top bar switches back to the old map 36-45; older projects keep it.
+- New: MODE DAWLESS / DAW in the top bar. DAWLESS: the sequencer plays (as before). DAW: the sequencer stays quiet and your DAW plays the drums by MIDI notes. (Thanks Mywpmusic for the idea!)
 
 ## 0.5.11
 - New: Cmd/Ctrl-click a knob and type its value (Enter sets it, Esc or a click elsewhere cancels).

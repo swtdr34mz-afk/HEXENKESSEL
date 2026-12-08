@@ -352,6 +352,32 @@ int main()
         std::printf("clicks: worst %s %.1f x the sound's usual hiss\n", worstWhat.c_str(), worst);
         CHECK(worst < 25.0f, "a click: %s, %.1f x the sound's usual hiss", worstWhat.c_str(), worst);
     }
+    /* OUTS: the snare on its own output - SPLIT: there and not in the main mix; MIX (no own output): in the main mix */
+    for (int split = 0; split < 2; ++split) {
+        auto x = std::make_unique<Engine>();
+        x->prepare(48000.0f);
+        for (int p = 0; p < NPARAM; ++p) x->setParam(p, PARAMS[p].def);
+        x->reset();
+        Hit h;
+        h.vel = 1.0f;
+        x->play(I_SD, h);
+        const int n = 24000;
+        std::vector<float> L((size_t)n), R((size_t)n), own((size_t)n);
+        Transport t;
+        for (int at = 0; at < n; at += 256) {
+            int k = std::min(256, n - at);
+            x->sep[I_SD] = split ? own.data() : nullptr;
+            x->sepOnly = split != 0;
+            x->sepAt = at;
+            x->process(L.data() + at, R.data() + at, k, t);
+        }
+        double main = 0, o = 0;
+        for (int s = 0; s < n; ++s) { main += (double)L[(size_t)s] * L[(size_t)s]; o += (double)own[(size_t)s] * own[(size_t)s]; }
+        if (split) CHECK(o > 1.0 && main < o * 1e-4, "OUTS SPLIT: the snare on its own output %.3f, in the main mix %.6f", o, main);
+        else CHECK(main > 1.0 && o == 0.0, "OUTS MIX: the snare in the main mix %.3f, its own output %.6f", main, o);
+    }
+    CHECK(INST_GM[I_BD1] == 36 && INST_GM[I_SD] == 38 && INST_GM[I_CH] == 42 && INST_GM[I_OH] == 46, "the GM drum map");
+
     std::printf(fails ? "%d FAILED\n" : "all good\n", fails);
     return fails ? 1 : 0;
 }
