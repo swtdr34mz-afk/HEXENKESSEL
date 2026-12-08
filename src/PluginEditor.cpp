@@ -13,7 +13,7 @@ const juce::Colour YELLOW(0xffc8901a), AMBER(0xffffa11c);
 
 juce::Rectangle<float> Bar::box(int b) const
 {
-    static const float X[NB][2] = {{14, 40}, {60, 40}, {110, 430}, {552, 90}, {1286, 46}, {1340, 46}};
+    static const float X[NB][2] = {{14, 40}, {60, 40}, {110, 430}, {552, 90}, {1286, 46}, {1340, 46}, {742, 64}, {810, 60}, {874, 62}};
     return {X[b][0], 7.0f, X[b][1], (float)H - 14.0f};
 }
 
@@ -60,6 +60,17 @@ void Bar::paint(juce::Graphics &g)
         g.drawRoundedRectangle(r, 5.0f, 1.2f);
         g.setColour(juce::Colour(0xffeae2d2));
         g.setFont(font(17.0f, true));
+        if (b == B_MODE || b == B_OUTS || b == B_MAP) {   /* (the drum update's keys: the setting's name over its state) */
+            const bool lit = b == B_MODE ? proc.dawMode.load() : b == B_OUTS ? proc.splitOuts.load() : proc.gmMap.load();
+            g.setColour(juce::Colour(0xff8f8676));
+            g.setFont(font(10.5f, true));
+            g.drawText(b == B_MODE ? "MODE" : b == B_OUTS ? "OUTS" : "MIDI", r.withHeight(r.getHeight() * 0.45f).translated(0, 2), juce::Justification::centred);
+            g.setColour(lit ? juce::Colour(0xffe8b02a) : juce::Colour(0xffeae2d2));
+            g.setFont(font(13.0f, true));
+            g.drawFittedText(b == B_MODE ? (lit ? "DAW" : "DAWLESS") : b == B_OUTS ? (lit ? "SPLIT" : "MIX") : (lit ? "GM" : "OLD"),
+                             r.withTrimmedTop(r.getHeight() * 0.42f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
+            continue;
+        }
         juce::String t = b == B_PREV ? juce::String::fromUTF8("\xe2\x97\x80") : b == B_NEXT ? juce::String::fromUTF8("\xe2\x96\xb6")
                          : b == B_SAVE ? "SAVE" : b == B_SMALLER ? "A-" : "A+";
         g.drawFittedText(t, r.toNearestInt(), juce::Justification::centred, 1, 0.8f);
@@ -68,9 +79,6 @@ void Bar::paint(juce::Graphics &g)
     g.setFont(font(15.0f, true));
     g.drawText("KIT", juce::Rectangle<float>(660, 0, 50, (float)H), juce::Justification::centredLeft);
     g.drawText("SIZE", juce::Rectangle<float>(1210, 0, 66, (float)H), juce::Justification::centredRight);
-    g.setColour(juce::Colour(0xff8f8676));
-    g.setFont(font(13.0f, false));      /* (beside the ? key, not under it) */
-    g.drawFittedText("click a section's name to zoom in", juce::Rectangle<float>(744, 0, 192, (float)H).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
 }
 
 void Bar::kitMenu()
@@ -137,6 +145,9 @@ void Bar::mouseDown(const juce::MouseEvent &e)
     case B_SAVE: saveDialog(); break;
     case B_SMALLER: if (onSize) onSize(-0.1f); break;
     case B_BIGGER: if (onSize) onSize(0.1f); break;
+    case B_MODE: proc.dawMode = !proc.dawMode.load(); break;   /* DAWLESS: the sequencer plays; DAW: the notes do */
+    case B_OUTS: proc.splitOuts = !proc.splitOuts.load(); break;
+    case B_MAP: proc.gmMap = !proc.gmMap.load(); break;
     default: break;
     }
     timerCallback();

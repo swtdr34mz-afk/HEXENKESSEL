@@ -10,6 +10,8 @@ const char *const INST_NAME[NINST] = {"Kick A", "Kick B", "Kessel", "Snare Drum"
                                       "Rimshot", "Closed Hat", "Open Hat", "Crash", "Ride"};
 const char *const INST_SHORT[NINST] = {"KA", "KB", "KSL", "SD", "CP", "RS", "CH", "OH", "CR", "RD"};
 const int INST_NOTE[NINST] = {36, 37, 38, 39, 40, 41, 42, 43, 44, 45};
+/* Kick A, Kick B, Kessel (low tom), Snare, Clap, Rimshot (side stick), Closed Hat, Open Hat, Crash, Ride */
+const int INST_GM[NINST] = {36, 35, 45, 38, 39, 37, 42, 46, 49, 51};
 
 namespace
 {

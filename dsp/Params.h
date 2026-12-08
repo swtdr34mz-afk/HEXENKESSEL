@@ -13,7 +13,8 @@ namespace hk
 enum Inst { I_BD1, I_BD2, I_MACH, I_SD, I_CP, I_RS, I_CH, I_OH, I_CR, I_RD, NINST };
 extern const char *const INST_NAME[NINST];
 extern const char *const INST_SHORT[NINST];
-extern const int INST_NOTE[NINST];       /* the MIDI notes: 36..45 in the panel's order */
+extern const int INST_NOTE[NINST];       /* the MIDI notes: 36..45 in the panel's order (the old map) */
+extern const int INST_GM[NINST];         /* the General MIDI drum notes (the map since the drum update) */
 
 /* the switches' positions */
 enum Wave { W_SINE, W_SQUARE };

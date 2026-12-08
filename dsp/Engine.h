@@ -45,6 +45,11 @@ public:
     void play(int inst, Hit h);
     /* render n samples (stereo, or mono into L) with the clock at t */
     void process(float *L, float *R, int n, const Transport &t);
+    /* OUTS: a drum's own output (mono, after VOLUME), or null; sepOnly: those drums leave the main mix (SPLIT);
+       sepAt: where in sep[] this process call starts */
+    float *sep[NINST] = {};
+    bool sepOnly = false;
+    int sepAt = 0;
 
     Pattern patterns[NPATTERN];
     /* where each track is (for the panel), -1 stopped; the master step; what each voice sounds (0..1) */
@@ -93,6 +98,7 @@ private:
     float djSm = 0.5f;     /* (the summing bus: its top end rolls off softly, as an analog mixer's does) */
     float gainSm = 0.0f;
     float lvl[NINST] = {};
+    int sepPos = 0;
 
     struct Ev {
         int at;
