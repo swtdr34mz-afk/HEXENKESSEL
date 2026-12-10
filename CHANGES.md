@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- PAN is easier to reach: hold the computer's Shift key while turning a LEVEL knob to pan that voice (the round SHIFT key on the panel still works too).
 
 ## 0.6.1
 New: PAN for every voice. Press SHIFT and the LEVEL knobs turn into PAN knobs (their legends read PAN) until you press SHIFT again; in the DAW as "<voice> Pan", automatable. The defaults are the stereo picture the machine always had, so your projects sound as before

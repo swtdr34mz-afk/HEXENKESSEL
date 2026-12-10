@@ -149,6 +149,37 @@ int main(int argc, char **argv)
         panel.poll();
         click(key(1), KY);                                        /* a step on BD1 */
         check(q.patternCopy(0).s[hk::I_BD1][1].f & hk::S_ON, "a key sets a step");
+        {
+            /* SHIFT + Kick A's LEVEL knob dragged up: its PAN moves, its LEVEL stays */
+            click(62, ROW1);
+            const float lx = 40.0f + 1400.0f / 19.0f * 1.0f, ly = 388.0f;   /* (colX(0.5), the mixer row) */
+            auto *c = panel.getComponentAt((int)lx, (int)ly);
+            const float lv = q.param(hk::P_BD1_LEVEL)->getValue(), pv = q.param(hk::P_PAN0 + hk::I_BD1)->getValue();
+            if (c != nullptr) {
+                auto pos = c->getLocalPoint(&panel, juce::Point<float>(lx, ly));
+                auto t = juce::Time::getCurrentTime();
+                juce::ModifierKeys left(juce::ModifierKeys::leftButtonModifier);
+                c->mouseDown(juce::MouseEvent(src, pos, left, 1.0f, 0, 0, 0, 0, c, c, t, pos, t, 1, false));
+                c->mouseDrag(juce::MouseEvent(src, pos.translated(0, -40), left, 1.0f, 0, 0, 0, 0, c, c, t, pos, t, 1, true));
+                c->mouseUp(juce::MouseEvent(src, pos.translated(0, -40), juce::ModifierKeys(), 1.0f, 0, 0, 0, 0, c, c, t, pos, t, 1, true));
+            }
+            check(std::fabs(q.param(hk::P_BD1_LEVEL)->getValue() - lv) < 1e-4f && q.param(hk::P_PAN0 + hk::I_BD1)->getValue() > pv + 0.05f,
+                  "SHIFT + LEVEL knob turns the voice's PAN");
+            click(62, ROW1);
+            /* the computer's Shift key held while dragging a LEVEL knob does the same, for that turn only */
+            panel.poll();
+            const float pv2 = q.param(hk::P_PAN0 + hk::I_BD1)->getValue();
+            if (c != nullptr) {
+                auto pos = c->getLocalPoint(&panel, juce::Point<float>(lx, ly));
+                auto t = juce::Time::getCurrentTime();
+                juce::ModifierKeys sl(juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier);
+                c->mouseDown(juce::MouseEvent(src, pos, sl, 1.0f, 0, 0, 0, 0, c, c, t, pos, t, 1, false));
+                c->mouseDrag(juce::MouseEvent(src, pos.translated(0, 40), sl, 1.0f, 0, 0, 0, 0, c, c, t, pos, t, 1, true));
+                c->mouseUp(juce::MouseEvent(src, pos.translated(0, 40), juce::ModifierKeys(), 1.0f, 0, 0, 0, 0, c, c, t, pos, t, 1, true));
+            }
+            check(std::fabs(q.param(hk::P_BD1_LEVEL)->getValue() - lv) < 1e-4f && q.param(hk::P_PAN0 + hk::I_BD1)->getValue() < pv2 - 0.05f,
+                  "Shift key + LEVEL knob drag turns the voice's PAN");
+        }
         click(62, ROW1);                                          /* SHIFT + key 4: the snare selected */
         click(key(3), KY);
         check(q.selInst.load() == hk::I_SD, "SHIFT + key 4 selects the snare");
