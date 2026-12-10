@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.6.2
 - PAN is easier to reach: hold the computer's Shift key while turning a LEVEL knob to pan that voice (the round SHIFT key on the panel still works too).
 
 ## 0.6.1
