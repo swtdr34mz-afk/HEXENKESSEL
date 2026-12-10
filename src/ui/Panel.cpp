@@ -127,6 +127,23 @@ float sectionStart(float col)
             c0 = sc.c0;
     return c0;
 }
+/* a voice's LEVEL knob: its voice (SHIFT turns it into the voice's PAN); -1 for any other control */
+int levelVoice(int p)
+{
+    switch (p) {
+    case P_BD1_LEVEL: return I_BD1;
+    case P_BD2_LEVEL: return I_BD2;
+    case P_MA_LEVEL: return I_MACH;
+    case P_SD_LEVEL: return I_SD;
+    case P_CP_LEVEL: return I_CP;
+    case P_RS_LEVEL: return I_RS;
+    case P_CH_LEVEL: return I_CH;
+    case P_OH_LEVEL: return I_OH;
+    case P_CR_LEVEL: return I_CR;
+    case P_RD_LEVEL: return I_RD;
+    default: return -1;
+    }
+}
 juce::Point<float> ctlPos(float col, int row)
 {
     float y = ROW[row];
@@ -189,6 +206,24 @@ struct Panel::Knob : juce::Component
     {
         float m = shadowMargin(d);
         setBounds(juce::Rectangle<float>(cx - d * 0.5f - m, cy - d * 0.5f - m, d + 2 * m, d + 2 * m).getSmallestIntegerContainer());
+        att = std::make_unique<juce::ParameterAttachment>(*param, [this](float v) {
+            value = param->convertTo0to1(v);
+            repaint();
+        });
+        att->sendInitialUpdate();
+    }
+    /* a LEVEL knob's second parameter (its voice's PAN): taken over while SHIFT is on */
+    juce::RangedAudioParameter *mainParam = nullptr, *altParam = nullptr;
+    void setAlt(bool on)
+    {
+        if (altParam == nullptr)
+            return;
+        if (mainParam == nullptr)
+            mainParam = param;
+        auto *want = on ? altParam : mainParam;
+        if (want == param)
+            return;
+        param = want;
         att = std::make_unique<juce::ParameterAttachment>(*param, [this](float v) {
             value = param->convertTo0to1(v);
             repaint();
@@ -1154,8 +1189,11 @@ void Panel::build()
             switches.push_back(add<Switch>(prm, PARAMS[c.param].steps, cx, cy + 3.0f, seed));
         else if (c.kind == C_SELECT)
             knobs.push_back(add<Knob>(prm, cx, cy + 2.0f, 30.0f, dfui::KS_BLACK_POINTER, seed, NCYMSET));
-        else if (c.kind == C_WHITE)
+        else if (c.kind == C_WHITE) {
             knobs.push_back(add<Knob>(prm, cx, cy + 2.0f, 34.0f, dfui::KS_WHITE_ROUND, seed));
+            if (int v = levelVoice(c.param); v >= 0)
+                knobs.back()->altParam = proc.param(P_PAN0 + v);
+        }
         else if (c.kind == C_HERO)
             knobs.push_back(add<Knob>(prm, cx, cy + 2.0f, ctlDia(C_HERO), dfui::KS_BLACK_POINTER, seed));
         else
@@ -1257,6 +1295,15 @@ void Panel::poll()
     if (wasMoving && !moving)
         repaint();
     wasMoving = moving;
+    /* SHIFT: the LEVEL knobs turn the voices' PAN, their legends read PAN */
+    if (shift != shownShift) {
+        shownShift = shift;
+        for (auto *k : knobs)
+            k->setAlt(shift);
+        bg = {};
+        sharp.cache = {};
+        repaint();
+    }
     const int sh = shownPattern();
     snap = proc.patternCopy(sh);
     for (auto *h : headers)
@@ -1326,7 +1373,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
             const bool band = c.row == 4;
             g.setColour(band ? YEL : INK);
             /* (the SELECT's legend under it: its numbers take the place above) */
-            text(g, d.label, ctlPos(c.col, c.row).x, c.kind == C_SELECT ? cy + 38.0f : cy - ctlDia(c.kind) * 0.5f - 14.0f, 8.8f, band ? YEL : INK, true, CW - 2.0f);
+            text(g, shownShift && levelVoice(c.param) >= 0 ? "PAN" : d.label, ctlPos(c.col, c.row).x, c.kind == C_SELECT ? cy + 38.0f : cy - ctlDia(c.kind) * 0.5f - 14.0f, 8.8f, band ? YEL : INK, true, CW - 2.0f);
             g.setColour(band ? YEL : INK);
             if (c.kind == C_SWITCH) {
                 /* the switch's positions: the first above, the last below, the middle to its side */

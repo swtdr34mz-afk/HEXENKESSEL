@@ -103,6 +103,17 @@ const ParamDef PARAMS[NPARAM] = {
     {"pattern", "Pattern", "PATTERN", 0.0f, K_PATTERN, NPATTERN, nullptr},
     {"hh_pitch", "Hihat Pitch", "PITCH", 0.50f, K_BIPOLAR, 0, nullptr},
     {"dj_filter", "Master DJ Filter", "DJ FILTER", 0.50f, K_BIPOLAR, 0, nullptr},
+    /* the pans (SHIFT + LEVEL on the panel); their defaults the stereo picture the machine always had */
+    {"pan_bd1", "Kick A Pan", "PAN", 0.50f, K_BIPOLAR, 0, nullptr},
+    {"pan_bd2", "Kick B Pan", "PAN", 0.50f, K_BIPOLAR, 0, nullptr},
+    {"pan_mach", "Kessel Pan", "PAN", 0.50f, K_BIPOLAR, 0, nullptr},
+    {"pan_sd", "Snare Pan", "PAN", 0.50f, K_BIPOLAR, 0, nullptr},
+    {"pan_cp", "Clap Pan", "PAN", 0.525f, K_BIPOLAR, 0, nullptr},
+    {"pan_rs", "Rimshot Pan", "PAN", 0.44f, K_BIPOLAR, 0, nullptr},
+    {"pan_ch", "Closed Hat Pan", "PAN", 0.59f, K_BIPOLAR, 0, nullptr},
+    {"pan_oh", "Open Hat Pan", "PAN", 0.61f, K_BIPOLAR, 0, nullptr},
+    {"pan_cr", "Crash Pan", "PAN", 0.35f, K_BIPOLAR, 0, nullptr},
+    {"pan_rd", "Ride Pan", "PAN", 0.65f, K_BIPOLAR, 0, nullptr},
 };
 
 void paramText(int p, float v, char *out, int n)

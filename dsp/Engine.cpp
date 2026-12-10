@@ -298,8 +298,10 @@ void Engine::renderOne(float &outL, float &outR)
     hats.tick(par, y[I_CH], y[I_OH]);
     y[I_CR] = crash.tick(par);
     y[I_RD] = ride.tick(par);
-    /* the stereo picture: the drums in the middle, the metal a little apart */
-    static const float PAN[NINST] = {0.0f, 0.0f, 0.0f, 0.0f, 0.05f, -0.12f, 0.18f, 0.22f, -0.3f, 0.3f};
+    /* the stereo picture: each voice's PAN (by default the drums in the middle, the metal a little apart) */
+    float PAN[NINST];
+    for (int i = 0; i < NINST; ++i)
+        PAN[i] = par[P_PAN0 + i] * 2.0f - 1.0f;
     float l = 0.0f, r = 0.0f;
     for (int i = 0; i < NINST; ++i) {
         float v = y[i] * 0.6f;         /* the mix's headroom */

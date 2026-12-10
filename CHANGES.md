@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+New: PAN for every voice. Press SHIFT and the LEVEL knobs turn into PAN knobs (their legends read PAN) until you press SHIFT again; in the DAW as "<voice> Pan", automatable. The defaults are the stereo picture the machine always had, so your projects sound as before
 
 ## 0.6.0
  New: individual outputs - every drum has its own stereo output (switch it on in your DAW). OUTS in the top bar: MIX keeps every drum in the main mix too, SPLIT plays a drum with its own output only there. (Thanks Manu Mistral for the idea!)

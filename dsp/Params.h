@@ -55,6 +55,8 @@ enum Param {
     /* (added later - at the end, so saved projects and host automation keep their places) */
     P_HH_PITCH,      /* the hats' metal: tuned down or up an octave */
     P_DJ_FILTER,     /* the master's DJ filter: left a low pass, right a high pass, the middle off */
+    P_PAN0,          /* each voice's place in the stereo mix, in the voices' order (Inst): P_PAN0 + I_BD1 ... */
+    P_PAN_LAST = P_PAN0 + NINST - 1,
     NPARAM
 };
 
