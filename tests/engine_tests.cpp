@@ -102,6 +102,32 @@ int main()
     auto e = std::make_unique<Engine>();
     const float rates[] = {44100.0f, 48000.0f, 96000.0f};
 
+    /* PAN: a snare panned hard left plays only on the left, hard right only on the right; the defaults keep the
+     * stereo picture the machine always had (the snare in the middle) */
+    for (float pan : {0.0f, 0.5f, 1.0f}) {
+        e->prepare(48000.0f);
+        e->setParam(P_PAN0 + I_SD, pan);
+        e->reset();
+        e->play(I_SD, Hit{});
+        const int n = 48000 / 2;
+        std::vector<float> L((size_t)n), R((size_t)n);
+        Transport t;
+        for (int i = 0; i < n; i += 256)
+            e->process(L.data() + i, R.data() + i, std::min(256, n - i), t);
+        float el = 0.0f, er = 0.0f;
+        for (int i = 0; i < n; ++i) {
+            el += L[i] * L[i];
+            er += R[i] * R[i];
+        }
+        if (pan == 0.0f)
+            CHECK(el > 0.0f && er < el * 1e-4f, "snare panned left: left %g right %g", el, er);
+        else if (pan == 1.0f)
+            CHECK(er > 0.0f && el < er * 1e-4f, "snare panned right: left %g right %g", el, er);
+        else
+            CHECK(std::fabs(el - er) < 0.05f * (el + er), "snare in the middle: left %g right %g", el, er);
+    }
+    CHECK(std::fabs(PARAMS[P_PAN0 + I_SD].def - 0.5f) < 1e-6f && std::fabs(PARAMS[P_PAN0 + I_RD].def - 0.65f) < 1e-6f, "the pans' defaults");
+
     /* every voice, at every rate, plain and accented: sounds, in range, ends */
     for (float sr : rates)
         for (int i = 0; i < NINST; ++i)

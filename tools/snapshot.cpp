@@ -285,6 +285,11 @@ int main(int argc, char **argv)
     std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
     auto *ded = dynamic_cast<HexenkesselEditor *>(ed.get());
     ded->getPanel().poll();
+    if (juce::SystemStats::getEnvironmentVariable("SHIFT", {}).isNotEmpty()) {
+        /* SHIFT on: the LEVEL knobs show the voices' PAN */
+        ded->getPanel().setShiftForTest(true);
+        ded->getPanel().poll();
+    }
     {
         /* every part right-clicked and right-dragged: nothing may change */
         std::vector<float> before;

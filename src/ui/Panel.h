@@ -71,6 +71,12 @@ private:
 
     int fn = F_NONE;
     bool shift = false, masterLast = false, globalAcc = false;
+    bool shownShift = false;      /* the LEVEL knobs showing their PAN (SHIFT on) */
+
+public:
+    void setShiftForTest(bool on) { shift = on; }
+
+private:
     int selStep = -1;                              /* the step RATCHET / ODDS / MICRO edit */
     juce::String msg;
     juce::uint32 msgUntil = 0;
