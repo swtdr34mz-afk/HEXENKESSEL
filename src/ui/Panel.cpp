@@ -266,15 +266,20 @@ struct Panel::Knob : juce::Component
                         menu->showNativeMenu(ed->getMouseXYRelative());
             return;
         }
+        /* a LEVEL knob with the computer's Shift key held: its voice's PAN, for this turn (like the panel's SHIFT) */
+        keyAlt = altParam != nullptr && e.mods.isShiftDown() && (mainParam == nullptr || param == mainParam);
+        if (keyAlt)
+            setAlt(true);
         dragStart = value;
         dragY = e.getScreenY();
         att->beginGesture();
     }
+    bool keyAlt = false;
     void mouseDrag(const juce::MouseEvent &e) override
     {
         if (e.mods.isPopupMenu())
             return;
-        float range = e.mods.isShiftDown() ? 900.0f : 220.0f;
+        float range = e.mods.isShiftDown() && !keyAlt && altParam == nullptr ? 900.0f : 220.0f;
         float v = juce::jlimit(0.0f, 1.0f, dragStart + (float)(dragY - e.getScreenY()) / range);
         att->setValueAsPartOfGesture(param->convertFrom0to1(v));
     }
@@ -282,6 +287,10 @@ struct Panel::Knob : juce::Component
     {
         if (!e.mods.isPopupMenu())
             att->endGesture();
+        if (keyAlt) {
+            keyAlt = false;
+            setAlt(false);
+        }
     }
     void mouseDoubleClick(const juce::MouseEvent &e) override
     {
