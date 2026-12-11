@@ -185,6 +185,7 @@ HexenkesselEditor::HexenkesselEditor(HexenkesselProcessor &p) : AudioProcessorEd
     };
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
+    help.withManual(kManual, juce::String::fromUTF8("HEXENKESSEL"));
     addAndMakeVisible(help);
     help.place(0.51f, 0.032f, 0.016f);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
