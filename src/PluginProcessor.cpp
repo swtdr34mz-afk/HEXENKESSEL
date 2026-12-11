@@ -4,6 +4,7 @@
 #include "PluginEditor.h"
 #include "Presets.h"
 #include "Kits.h"
+#include "SwtdFolder.h"
 
 using namespace hk;
 
@@ -213,7 +214,7 @@ bool HexenkesselProcessor::kitEdited()
 
 juce::File HexenkesselProcessor::kitFolder()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("HEXENKESSEL").getChildFile("Kits");
+    return swtd::folder::of("HEXENKESSEL").getChildFile("Kits");
 }
 
 void HexenkesselProcessor::loadUserKits()
