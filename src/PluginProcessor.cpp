@@ -490,6 +490,10 @@ void HexenkesselProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::
             }
         }
     }
+    /* every channel past the main pair silent first - the drums' own outputs are written below (clearing them
+       afterwards, as until 0.6.4, left SPLIT without a sound) */
+    for (int c = 2; c < buffer.getNumChannels(); ++c)
+        buffer.clear(c, 0, n);
     auto mainOut = getBusBuffer(buffer, false, 0);
     float *L = mainOut.getWritePointer(0);
     float *R = mainOut.getNumChannels() > 1 ? mainOut.getWritePointer(1) : nullptr;
@@ -566,8 +570,6 @@ void HexenkesselProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::
     /* the song's end with STOP: the panel's own clock stops */
     if (e.songEnded.exchange(false) && !hostPlay)
         internalPlay.store(false);
-    for (int c = 2; c < buffer.getNumChannels(); ++c)
-        buffer.clear(c, 0, n);
     for (int i = 0; i < NINST; ++i) {
         stepNow[i].store(e.stepNow[i].load());
         meter[i].store(e.meter[i].load());
