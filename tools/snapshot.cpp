@@ -4,6 +4,7 @@
  * the way: it plays, its state is saved and loaded again, the panel's buttons do what they should, and a right click
  * on every knob and switch changes nothing.
  *   HexenkesselShot out.png [scale] */
+#include <cstdlib>
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "ui/Render.h"
@@ -12,6 +13,11 @@ int main(int argc, char **argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
     juce::String out = argc > 1 ? argv[1] : "shot.png";
+    /* HK_STUDIO (the picture of the STUDIO view): only for the last window, the tests below click the panel */
+    const juce::String studioEnv = juce::SystemStats::getEnvironmentVariable("HK_STUDIO", {});
+#ifndef _WIN32
+    unsetenv("HK_STUDIO");
+#endif
     if (argc > 2 && juce::String(argv[2]) == "bench") {
         /* the GUI's speed: the window dragged larger (the panel painted at 20 sizes in a row), then a section zoom's
          * animation (12 frames up to 3.5 times) - each frame's time, as a host's message thread would spend it */
@@ -98,6 +104,9 @@ int main(int argc, char **argv)
         p.s[hk::I_CP][5].odds = 9;
         p.t[hk::I_CP].dir = hk::DIR_PP;
         p.master = 24;
+        p.s[hk::I_CP][5].lk[0] = 200;       /* parameter locks: CLAP's PITCH and LEVEL on that step */
+        p.s[hk::I_CP][5].lk[6] = 17;
+        p.s[hk::I_MACH][63].lk[11] = 255;   /* the Machine's last knob, on the last step */
         a.setPattern(37, p);
         a.songAppend(37);
         a.songSetRepeats(0, 4);
@@ -111,6 +120,7 @@ int main(int argc, char **argv)
         auto q = b.patternCopy(37);
         auto sg = b.songCopy();
         bool ok = sw && q.s[hk::I_CP][5].rep == 3 && q.s[hk::I_CP][5].odds == 9 && q.t[hk::I_CP].dir == hk::DIR_PP && q.master == 24
+                  && q.s[hk::I_CP][5].lk[0] == 200 && q.s[hk::I_CP][5].lk[6] == 17 && q.s[hk::I_CP][5].lk[1] == 0 && q.s[hk::I_MACH][63].lk[11] == 255
                   && std::strcmp(b.patternCopy(0).name, "HEXENKESSEL") == 0 && sg.size() == 1 && sg[0].repeats == 4;
         std::printf("state test: %s (%d bytes)\n", ok ? "passed" : "FAILED", (int)mb.getSize());
         if (!ok)
@@ -146,6 +156,38 @@ int main(int argc, char **argv)
                 std::printf("UI FAIL: %s\n", what);
             }
         };
+        {
+            /* STUDIO: a click on an empty step lights and picks it; its PITCH knob dragged up locks that step only */
+            auto &st = dynamic_cast<HexenkesselEditor *>(qe.get())->getStudio();
+            const int pi = hk::stepOf(hk::P_PATTERN, q.param(hk::P_PATTERN)->getValue());
+            auto before = q.patternCopy(pi);
+            const int selBefore = q.selInst.load();
+            int s0 = 0;
+            while (s0 < 16 && (before.s[hk::I_BD2][s0].f & hk::S_ON)) ++s0;
+            const float knob = q.param(hk::P_BD2_PITCH)->getValue();
+            auto t = juce::Time::getCurrentTime();
+            juce::ModifierKeys left(juce::ModifierKeys::leftButtonModifier);
+            auto ev = [&](juce::Point<float> p0, juce::ModifierKeys m) { return juce::MouseEvent(src, p0, m, 1.0f, 0, 0, 0, 0, &st, &st, t, p0, t, 1, false); };
+            const float k = 0.875f;   /* (the view's sheet is 1600 wide, the panel 1400) */
+            juce::Point<float> cell((166.0f + (float)s0 * 50.0f + 25.0f) * k, (70.0f + 52.0f * hk::I_BD2 + 26.0f) * k);
+            juce::ModifierKeys right(juce::ModifierKeys::rightButtonModifier | juce::ModifierKeys::popupMenuClickModifier);
+            st.mouseDown(ev(cell, left));                 /* on */
+            st.mouseUp(ev(cell, juce::ModifierKeys()));
+            st.mouseDown(ev(cell, right));                /* held */
+            st.mouseUp(ev(cell, juce::ModifierKeys()));
+            juce::Point<float> kn((990.0f + 39.0f) * k, (70.0f + 52.0f * hk::I_BD2 + 26.0f) * k);
+            st.mouseDown(ev(kn, left));
+            st.mouseDrag(ev(kn.translated(40.0f, 0.0f), left));
+            st.mouseUp(ev(kn.translated(40.0f, 0.0f), juce::ModifierKeys()));
+            auto after = q.patternCopy(pi);
+            bool lit = (after.s[hk::I_BD2][s0].f & hk::S_ON) != 0, locked = after.s[hk::I_BD2][s0].lk[0] != 0;
+            bool knobSame = std::abs(q.param(hk::P_BD2_PITCH)->getValue() - knob) < 1e-6f;
+            std::printf("studio lock test: %s (step %d lit %d, locked %d, knob kept %d)\n", lit && locked && knobSame ? "passed" : "FAILED", s0 + 1, (int)lit, (int)locked, (int)knobSame);
+            if (!(lit && locked && knobSame))
+                return 1;
+            q.setPattern(pi, before);
+            q.selInst.store(selBefore);
+        }
         panel.poll();
         click(key(1), KY);                                        /* a step on BD1 */
         check(q.patternCopy(0).s[hk::I_BD1][1].f & hk::S_ON, "a key sets a step");
@@ -313,6 +355,18 @@ int main(int argc, char **argv)
         if (std::abs(eb->getWidth() - 1000) > 2)
             return 1;
     }
+#ifndef _WIN32
+    if (studioEnv.isNotEmpty()) {
+        setenv("HK_STUDIO", studioEnv.toRawUTF8(), 1);
+        /* (the picture: a few locks on the first kick's pitch, so the lane shows them) */
+        const int pi = hk::stepOf(hk::P_PATTERN, proc.param(hk::P_PATTERN)->getValue());
+        auto pt = proc.patternCopy(pi);
+        const uint8_t v[4] = {60, 140, 0, 220};
+        for (int i = 0; i < 4; ++i)
+            pt.s[hk::I_BD1][i * 4].lk[0] = v[i];
+        proc.setPattern(pi, pt);
+    }
+#endif
     std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
     auto *ded = dynamic_cast<HexenkesselEditor *>(ed.get());
     ded->getPanel().poll();

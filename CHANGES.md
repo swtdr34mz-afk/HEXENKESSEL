@@ -7,6 +7,11 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- New STUDIO view (the STUDIO key in the top bar), the same as in HERZRASEN: all ten tracks as rows of steps with accents, ratchets, odds and micro timing, mute, solo and a meter per track, a track's length dragged at its end, the bank's patterns as tiles, a pads view, the swing [minor]
+- Parameter locks: right-click a step to hold it, then every knob and switch of its voice (the strip, the rest under MORE) sets that step's own value - played by that hit only
+- A lock lane under the grid draws one knob over the steps like automation; paint it with the mouse, right button to erase
+- The held step's accent, ratchets, odds and micro timing as fields; COPY / PASTE / CLEAR for the pattern
+- Locks are saved with the project and go along when the pattern is dragged out as WAV
 
 ## 0.6.6
 - Your own files (presets, settings) now live together in one main folder, Documents/swtdr34mz/<plugin>, instead of a folder per plugin directly in Documents. An existing folder moves in by itself on the first start. <!-- no-announce -->

@@ -402,6 +402,52 @@ int main()
         if (split) CHECK(o > 1.0 && main < o * 1e-4, "OUTS SPLIT: the snare on its own output %.3f, in the main mix %.6f", o, main);
         else CHECK(main > 1.0 && o == 0.0, "OUTS MIX: the snare in the main mix %.3f, its own output %.6f", main, o);
     }
+    /* parameter locks (STUDIO): a step's pitch lock plays the kick higher, its decay lock shorter; the next hit
+       without locks sounds as the knob again; every voice's locks stay finite */
+    {
+        auto e = std::make_unique<Engine>();
+        std::vector<std::pair<int, float>> set = {{P_BD1_PAMT, 0.0f}, {P_BD1_CLICK, 0.0f}, {P_BD1_SUB, 0.0f}, {P_BD1_PITCH, 0.3f}, {P_BD1_DECAY, 0.8f}};
+        auto plain = renderHit(48000.0f, I_BD1, Hit(), 1.0f, *e, set);
+        Hit hp;
+        hp.lk[0] = lockByte(0.8f);
+        auto high = renderHit(48000.0f, I_BD1, hp, 1.0f, *e, set);
+        float f0 = zcFreq(plain, 48000.0f, 4800, 19200), f1 = zcFreq(high, 48000.0f, 4800, 19200);
+        CHECK(f1 > f0 * 1.3f, "pitch lock: kick %g Hz, locked %g Hz", f0, f1);
+        Hit hd;
+        hd.lk[1] = lockByte(0.05f);   /* BD1's DECAY */
+        auto shrt = renderHit(48000.0f, I_BD1, hd, 1.0f, *e, set);
+        double ep = 0, es = 0;
+        for (int i = 24000; i < 48000; ++i) { ep += (double)plain[(size_t)i] * plain[(size_t)i]; es += (double)shrt[(size_t)i] * shrt[(size_t)i]; }
+        CHECK(es < ep * 0.05, "decay lock: tail %g, locked %g", ep, es);
+        CHECK(std::fabs(e->param(P_BD1_PITCH) - 0.3f) < 1e-6f && std::fabs(e->param(P_BD1_DECAY) - 0.8f) < 1e-6f, "locks leave the knobs alone");
+        /* a locked hit, then a plain one: the plain one as the knob */
+        e->prepare(48000.0f);
+        for (auto &q : set) e->setParam(q.first, q.second);
+        e->reset();
+        e->play(I_BD1, hp);
+        std::vector<float> tmp(24000);
+        Transport tt;
+        for (int i = 0; i < 24000; i += 256) e->process(tmp.data() + i, nullptr, std::min(256, 24000 - i), tt);
+        e->play(I_BD1, Hit());
+        std::vector<float> after(48000);
+        for (int i = 0; i < 48000; i += 256) e->process(after.data() + i, nullptr, std::min(256, 48000 - i), tt);
+        float fa = zcFreq(after, 48000.0f, 4800, 19200);
+        CHECK(std::fabs(fa - f0) < f0 * 0.05f, "after a locked hit, a plain one: %g Hz (the knob %g Hz)", fa, f0);
+        for (int i = 0; i < NINST; ++i)
+            for (float v : {0.0f, 1.0f}) {
+                Hit h;
+                for (int k = 0; k < NLOCK; ++k) h.lk[k] = LOCK_PARAM[i][k] >= 0 ? lockByte(v) : 0;
+                auto x = renderHit(48000.0f, i, h, 0.5f, *e);
+                bool fin = true;
+                for (float q : x) fin = fin && std::isfinite(q) && std::fabs(q) < 4.0f;
+                CHECK(fin, "%s locked at %g: not finite", INST_NAME[i], v);
+            }
+        /* a lock in a pattern reaches its hit */
+        Pattern pat;
+        pat.setTrack(I_BD1, "x...");
+        pat.s[I_BD1][0].lk[0] = lockByte(0.9f);
+        CHECK(!Pattern().empty() == false && !pat.empty(), "a pattern with a lock is not empty");
+    }
     CHECK(INST_GM[I_BD1] == 36 && INST_GM[I_SD] == 38 && INST_GM[I_CH] == 42 && INST_GM[I_OH] == 46, "the GM drum map");
 
     std::printf(fails ? "%d FAILED\n" : "all good\n", fails);
