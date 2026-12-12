@@ -9,26 +9,37 @@ namespace hkui
 {
 namespace
 {
-/* the layout (panel units, 1400 x 676) */
-constexpr float TOP = 62.0f, ROW = 39.0f, NAME_X = 14.0f, METER_X = 92.0f, MUTE_X = 104.0f, SOLO_X = 136.0f;
-constexpr float GRID_X = 178.0f, CELL = 44.0f, ACC_Y = TOP + NINST * ROW;
-constexpr float GRID_B = ACC_Y + 28.0f;
-constexpr float LANE_Y = GRID_B + 12.0f, LANE_H = 92.0f;
-constexpr float CH_X = 912.0f, CH_W = 474.0f, CH_Y = TOP, KN_W = CH_W / 4.0f, KN_H = 112.0f;
-const juce::Colour BG(0xff10141c), PLATE(0xff161b25), LINE(0xff252d3a), TXT(0xffeae2d2), DIMT(0xff858d99);
-const juce::Colour AMB(0xffe8b02a), OCH(0xffcf9a22), LOCK(0xfff6d98a), NIGHT(0xff1d2738);
+/* the layout (sheet units: 1600 wide, as HERZRASEN's STUDIO) */
+constexpr float TOP = 70.0f, ROW = 52.0f, NAME_X = 18.0f, METER_X = 90.0f, MUTE_X = 102.0f, SOLO_X = 132.0f;
+constexpr float GRID_X = 166.0f, CELL = 50.0f, KNOB_X = 990.0f, KNOB_W = 86.0f;
+constexpr int NSTRIP = 7;
+constexpr float GRID_B = TOP + NINST * ROW;
+constexpr float ACC_Y = GRID_B + 4.0f, ACC_H = 28.0f;
+constexpr float LANE_Y = ACC_Y + ACC_H + 8.0f, LANE_H = 66.0f;
+constexpr float BOT_Y = LANE_Y + LANE_H + 12.0f;
+constexpr float RIGHT_Y = ACC_Y;
+const juce::Colour BG(0xff121318), LINE(0xff23252d), TXT(0xffe9eef0), DIMT(0xff7d8590), CY(0xff00d4ff), PU(0xffc04dff);
+const juce::Colour YEL(0xffffd84a);
+const char *const FIELD[4] = {"ACCENT", "RATCHET", "ODDS", "MICRO"};
 
-juce::Rectangle<float> cellR(int t, int i) { return {GRID_X + (float)i * CELL + 2.0f, TOP + (float)t * ROW + 3.0f, CELL - 4.0f, ROW - 6.0f}; }
-juce::Rectangle<float> accR(int i) { return {GRID_X + (float)i * CELL + 2.0f, ACC_Y + 4.0f, CELL - 4.0f, 18.0f}; }
-juce::Rectangle<float> nameR(int t) { return {NAME_X, TOP + (float)t * ROW, METER_X - NAME_X - 4.0f, ROW}; }
-juce::Rectangle<float> muteR(int t) { return {MUTE_X, TOP + (float)t * ROW + 7.0f, 28.0f, ROW - 14.0f}; }
-juce::Rectangle<float> soloR(int t) { return {SOLO_X, TOP + (float)t * ROW + 7.0f, 28.0f, ROW - 14.0f}; }
-juce::Rectangle<float> pageR(int p) { return {GRID_X + (float)p * 72.0f, 14.0f, 66.0f, 32.0f}; }
-const juce::Rectangle<float> PAT_PREV(498.0f, 14.0f, 32.0f, 32.0f), PAT_R(534.0f, 14.0f, 120.0f, 32.0f), PAT_NEXT(658.0f, 14.0f, 32.0f, 32.0f);
-juce::Rectangle<float> knobR(int k) { return {CH_X + (float)(k % 4) * KN_W, CH_Y + 46.0f + (float)(k / 4) * KN_H, KN_W, KN_H}; }
-const juce::Rectangle<float> UNLOCK_R(CH_X + CH_W - 112.0f, CH_Y + 6.0f, 108.0f, 28.0f);
+juce::Rectangle<float> cellR(int t, int i) { return {GRID_X + (float)i * CELL + 2.0f, TOP + (float)t * ROW + 4.0f, CELL - 4.0f, ROW - 8.0f}; }
+juce::Rectangle<float> accR(int i) { return {GRID_X + (float)i * CELL + 2.0f, ACC_Y + 4.0f, CELL - 4.0f, ACC_H - 8.0f}; }
+juce::Rectangle<float> knobR(int t, int k) { return {KNOB_X + (float)k * KNOB_W, TOP + (float)t * ROW + 10.0f, KNOB_W - 8.0f, ROW - 20.0f}; }
+juce::Rectangle<float> moreR(int k) { return {KNOB_X + 86.0f + (float)k * KNOB_W, BOT_Y, KNOB_W - 8.0f, 30.0f}; }
+juce::Rectangle<float> pageR(int p) { return {150.0f + (float)p * 58.0f, 16.0f, 52.0f, 34.0f}; }
+const juce::Rectangle<float> PADS_R(386.0f, 16.0f, 58.0f, 34.0f);
+const juce::Rectangle<float> BANK_PREV(456.0f, 16.0f, 24.0f, 34.0f), BANK_LBL(484.0f, 16.0f, 196.0f, 34.0f), BANK_NEXT(684.0f, 16.0f, 24.0f, 34.0f);
+juce::Rectangle<float> tileR(int i) { return {712.0f + (float)i * 34.0f, 10.0f, 31.0f, 46.0f}; }
+const juce::Rectangle<float> SWING_R(1270.0f, 16.0f, 318.0f, 34.0f);
 const juce::Rectangle<float> LANE_NAME_R(NAME_X, LANE_Y, GRID_X - NAME_X - 10.0f, LANE_H);
 juce::Rectangle<float> laneCell(int i) { return {GRID_X + (float)i * CELL + 2.0f, LANE_Y, CELL - 4.0f, LANE_H}; }
+const juce::Rectangle<float> COPY_R(GRID_X, BOT_Y, 92.0f, 30.0f), PASTE_R(GRID_X + 100.0f, BOT_Y, 92.0f, 30.0f), CLEAR_R(GRID_X + 200.0f, BOT_Y, 92.0f, 30.0f);
+juce::Rectangle<float> fieldR(int f) { return {KNOB_X + (float)f * 150.0f, RIGHT_Y + 26.0f, 142.0f, 38.0f}; }
+juce::Rectangle<float> padR(int t)   /* the pads view: two rows of five, the kicks bottom left */
+{
+    const int col = t % 5, row = 1 - t / 5;
+    return {GRID_X + 6.0f + (float)col * 160.0f, TOP + 8.0f + (float)row * 256.0f, 148.0f, 244.0f};
+}
 float lenX(int len, int page) { return GRID_X + (float)(len - page * 16) * CELL; }
 
 int nKnobs(int t)
@@ -40,15 +51,11 @@ int nKnobs(int t)
 bool stepped(int p) { return PARAMS[p].steps > 1; }
 juce::String valueText(int p, float v)
 {
+    if (!stepped(p))
+        return juce::String((int)std::lround(v * 127.0f));
     char b[32];
     paramText(p, v, b, (int)sizeof(b));
     return juce::String::fromUTF8(b);
-}
-/* a knob's name in the channel: the voice's own words, without the voice in front */
-juce::String knobLabel(int p)
-{
-    juce::String s = juce::String::fromUTF8(PARAMS[p].label);
-    return s.isEmpty() ? juce::String::fromUTF8(PARAMS[p].name) : s;
 }
 } // namespace
 
@@ -57,6 +64,7 @@ Studio::Studio(HexenkesselProcessor &p) : proc(p)
     setSize(Panel::W, Panel::H);
     setWantsKeyboardFocus(true);
     snap = proc.patternCopy(shown());
+    bank = shown() / 16;
 }
 
 int Studio::shown() const { return stepOf(P_PATTERN, proc.param(P_PATTERN)->getValue()); }
@@ -74,267 +82,327 @@ void Studio::edit(const std::function<void(Pattern &)> &f)
 void Studio::timerCallback()
 {
     snap = proc.patternCopy(shown());
-    ++tick;
+    if (++tick % 10 == 1)   /* the bank's tiles, now and then */
+        for (int i = 0; i < 16; ++i) {
+            const Pattern p = proc.patternCopy(bank * 16 + i);
+            for (int t = 0; t < NINST; ++t) {
+                uint16_t b = 0;
+                for (int s = 0; s < 16; ++s) if (p.s[t][s].f & S_ON) b = (uint16_t)(b | (1u << s));
+                preview[(size_t)i][(size_t)t] = b;
+            }
+        }
     if (proc.internalPlaying() || proc.hostPlaying.load() || isMouseOverOrDragging(true) || tick % 10 == 0)
         repaint();
 }
 
-float Studio::knobValue(int k) const
+float Studio::knobValue(int t, int k) const
 {
-    const int p = LOCK_PARAM[chan][k];
-    if (pickT == chan && pickS >= 0 && snap.s[pickT][pickS].lk[k])
-        return lockValue(snap.s[pickT][pickS].lk[k]);
-    return proc.param(p)->getValue();
+    if (t == lockT && lockS >= 0 && snap.s[t][lockS].lk[k])
+        return lockValue(snap.s[t][lockS].lk[k]);
+    return proc.param(LOCK_PARAM[t][k])->getValue();
 }
 
-void Studio::knobSet(int k, float v, bool first, bool last)
+void Studio::knobSet(int t, int k, float v)
 {
-    const int p = LOCK_PARAM[chan][k];
+    const int p = LOCK_PARAM[t][k];
     v = juce::jlimit(0.0f, 1.0f, v);
-    if (stepped(p))
-        v = valueOf(p, stepOf(p, v));
-    if (pickT == chan && pickS >= 0) {
-        const int t = pickT, s = pickS;
+    if (stepped(p)) v = valueOf(p, stepOf(p, v));
+    if (t == lockT && lockS >= 0) {
+        const int s = lockS;
         edit([&](Pattern &pt) { pt.s[t][s].lk[k] = lockByte(v); });
-        return;
+    } else {
+        proc.param(p)->setValueNotifyingHost(v);
+        repaint();
     }
-    auto *par = proc.param(p);
-    if (first) par->beginChangeGesture();
-    par->setValueNotifyingHost(v);
-    if (last) par->endChangeGesture();
-    repaint();   /* (first / last: a gesture of its own; a drag's is begun and ended by the mouse) */
 }
 
 /* ------------------------------------------------------------------------------------------- the picture */
 void Studio::paint(juce::Graphics &g)
 {
     g.fillAll(BG);
-    const auto mouse = getMouseXYRelative().toFloat();
+    g.addTransform(juce::AffineTransform::scale(scale()));
+    const Pattern &p = snap;
+    const auto mouse = sheet(getMouseXYRelative().toFloat());
     auto button = [&](juce::Rectangle<float> r, const juce::String &s, bool on, float fs = 13.0f) {
-        const bool over = r.contains(mouse);
-        g.setColour(on ? AMB.withAlpha(0.22f) : (over ? NIGHT.brighter(0.2f) : LINE));
+        g.setColour(on ? CY.withAlpha(0.25f) : (r.contains(mouse) ? LINE.brighter(0.12f) : LINE));
         g.fillRoundedRectangle(r, 4.0f);
-        g.setColour(on ? AMB : TXT);
+        g.setColour(on ? CY : TXT);
         g.setFont(font(fs, true));
-        g.drawFittedText(s, r.toNearestInt(), juce::Justification::centred, 1, 0.8f);
+        g.drawFittedText(s, r.toNearestInt(), juce::Justification::centred, 1, 0.75f);
     };
-    /* the top: the title, the pages, the pattern */
-    g.setColour(OCH);
-    g.setFont(font(17.0f, true));
-    g.drawText("STUDIO", juce::Rectangle<float>(NAME_X, 14.0f, 150.0f, 32.0f), juce::Justification::centredLeft);
-    for (int pg = 0; pg < 4; ++pg)
-        button(pageR(pg), juce::String(pg * 16 + 1) + "-" + juce::String(pg * 16 + 16), pg == page, 13.0f);
-    button(PAT_PREV, "<", false, 15.0f);
-    button(PAT_NEXT, ">", false, 15.0f);
-    {
-        const int pi = shown();
-        g.setColour(PLATE);
-        g.fillRoundedRectangle(PAT_R, 4.0f);
-        g.setColour(AMB);
-        g.setFont(font(14.0f, true));
-        juce::String nm = juce::String::fromUTF8(snap.name);
-        g.drawFittedText("PATTERN " + juce::String(pi / 16 + 1) + "-" + juce::String(pi % 16 + 1).paddedLeft('0', 2) + (nm.isNotEmpty() ? "  " + nm : juce::String()),
-                         PAT_R.reduced(6.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.75f);
+    g.setColour(DIMT);
+    g.setFont(font(15.0f, true));
+    g.drawText("STUDIO", juce::Rectangle<float>(NAME_X, 16.0f, 120.0f, 34.0f), juce::Justification::centredLeft);
+    for (int pg = 0; pg < 4; ++pg) button(pageR(pg), juce::String(pg * 16 + 1) + "-" + juce::String(pg * 16 + 16), pg == page && !padsView, 12.0f);
+    button(PADS_R, "PADS", padsView);
+    const int cur = shown();
+    button(BANK_PREV, "<", false, 12.0f);
+    button(BANK_NEXT, ">", false, 12.0f);
+    g.setColour(LINE);
+    g.fillRoundedRectangle(BANK_LBL, 4.0f);
+    g.setColour(CY);
+    g.setFont(font(12.0f, true));
+    g.drawText("BANK " + juce::String(bank + 1), BANK_LBL, juce::Justification::centred);
+    for (int i = 0; i < 16; ++i) {
+        const int pi = bank * 16 + i;
+        auto r = tileR(i);
+        g.setColour(pi == cur ? juce::Colour(0xff26303a) : LINE);
+        g.fillRoundedRectangle(r, 3.0f);
+        if (pi == cur) { g.setColour(CY); g.drawRoundedRectangle(r, 3.0f, 1.5f); }
+        const auto &pv = preview[(size_t)i];
+        g.setColour((pi == cur ? PU : DIMT).withAlpha(0.9f));
+        for (int t = 0; t < NINST; ++t)
+            for (int s = 0; s < 16; ++s)
+                if ((pv[(size_t)t] >> s) & 1) g.fillRect(r.getX() + 2.0f + (float)s * 1.68f, r.getY() + 10.0f + (float)t * 3.4f, 1.3f, 2.4f);
+        g.setColour(DIMT);
+        g.setFont(font(8.5f, true));
+        g.drawText(juce::String(i + 1), r.withHeight(9.0f), juce::Justification::centred);
+    }
+    button(SWING_R, "SWING  " + juce::String((int)std::lround(swingOf(proc.param(P_SWING)->getValue()) * 100.0f)) + "%", false, 12.0f);
+
+    const uint32_t mutes = proc.muteMask.load(), solos = proc.soloMask.load();
+    const int selT = proc.selInst.load();
+    const bool playing = proc.internalPlaying() || proc.hostPlaying.load();
+    for (int t = 0; t < NINST; ++t) {
+        const float y = TOP + (float)t * ROW;
+        g.setColour(t == selT ? juce::Colour(0xff1b1e26) : (t & 1 ? juce::Colour(0xff15161c) : BG));
+        g.fillRect(0.0f, y, SW, ROW);
+        g.setColour(t == selT ? CY : TXT);
+        g.setFont(font(17.0f, true));
+        g.drawText(INST_SHORT[t], juce::Rectangle<float>(NAME_X, y + 5.0f, 70.0f, 24.0f), juce::Justification::centredLeft);
+        g.setColour(DIMT);
+        g.setFont(font(10.0f, false));
+        g.drawFittedText(juce::String::fromUTF8(INST_NAME[t]).toUpperCase(), juce::Rectangle<int>((int)NAME_X, (int)y + 28, 70, 16), juce::Justification::centredLeft, 1, 0.75f);
+        {   /* the meter */
+            const float lv = juce::jlimit(0.0f, 1.0f, proc.meter[t].load() * 1.4f);
+            auto mr = juce::Rectangle<float>(METER_X, y + 8.0f, 6.0f, ROW - 16.0f);
+            g.setColour(LINE);
+            g.fillRect(mr);
+            g.setColour(lv > 0.9f ? juce::Colour(0xffff6060) : CY);
+            g.fillRect(mr.withTrimmedTop(mr.getHeight() * (1.0f - lv)));
+        }
+        const bool muted = (mutes >> t) & 1, solo = (solos >> t) & 1;
+        auto mr = juce::Rectangle<float>(MUTE_X, y + 13.0f, 26.0f, 26.0f), sr = juce::Rectangle<float>(SOLO_X, y + 13.0f, 26.0f, 26.0f);
+        g.setColour(muted ? juce::Colour(0xff5a2020) : LINE); g.fillRoundedRectangle(mr, 4.0f);
+        g.setColour(solo ? juce::Colour(0xff5a5020) : LINE); g.fillRoundedRectangle(sr, 4.0f);
+        g.setFont(font(12.0f, true));
+        g.setColour(muted ? juce::Colour(0xffff8080) : DIMT); g.drawText("M", mr, juce::Justification::centred);
+        g.setColour(solo ? YEL : DIMT); g.drawText("S", sr, juce::Justification::centred);
+        if (!padsView) {
+            const Track &ts = p.t[t];
+            const int now = playing ? proc.stepNow[t].load() : -1;
+            for (int i = 0; i < 16; ++i) {
+                const int s = page * 16 + i;
+                auto r = cellR(t, i);
+                const bool in = s < ts.len;
+                const Step &st = p.s[t][s];
+                g.setColour(!in ? juce::Colour(0xff0e0f12) : (i / 4) & 1 ? juce::Colour(0xff1d1f27) : juce::Colour(0xff23262f));
+                g.fillRoundedRectangle(r, 3.0f);
+                auto tr = r.translated(juce::jlimit(-CELL * 0.45f, CELL * 0.45f, (float)st.shift / 100.0f * CELL), 0.0f);   /* micro timing */
+                if (in && (st.f & S_ON)) {
+                    const auto c = (st.f & S_ACC) ? juce::Colour(0xffffffff) : PU;
+                    g.setColour(c.withAlpha(0.3f));
+                    g.fillRoundedRectangle(tr, 3.0f);
+                    g.setColour(c);
+                    g.fillRoundedRectangle(tr.withTrimmedTop(tr.getHeight() * 0.18f), 3.0f);
+                    if (st.odds) {   /* the odds, written on it */
+                        g.setColour(juce::Colours::black.withAlpha(0.55f));
+                        g.fillRect(tr.withTop(tr.getBottom() - 12.0f));
+                        g.setColour(YEL);
+                        g.setFont(font(9.0f, true));
+                        g.drawFittedText(ODDS_NAME[st.odds], tr.withTop(tr.getBottom() - 12.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                    }
+                    if (st.rep > 1) {   /* the ratchets: a mark each */
+                        g.setColour((st.f & S_ACC) ? BG.withAlpha(0.8f) : TXT.withAlpha(0.8f));
+                        for (int k = 0; k < st.rep; ++k) g.fillRect(tr.getX() + 4.0f + (float)k * 4.0f, tr.getY() + 3.0f, 2.0f, 5.0f);
+                    }
+                }
+                if (in && st.locked()) { g.setColour(YEL); g.fillEllipse(tr.getRight() - 9.0f, tr.getY() + 3.0f, 5.0f, 5.0f); }
+                if (s == now) { g.setColour(CY); g.drawRoundedRectangle(r, 3.0f, 2.0f); }
+                if (t == lockT && s == lockS) { g.setColour(juce::Colours::white); g.drawRoundedRectangle(r.expanded(1.5f), 4.0f, 2.2f); }
+            }
+            const float hx = lenX(ts.len, page);   /* the track's end: a handle */
+            if (hx >= GRID_X && hx <= GRID_X + 16 * CELL) { g.setColour(CY.withAlpha(0.8f)); g.fillRoundedRectangle(hx - 2.0f, y + 6.0f, 4.0f, ROW - 12.0f, 2.0f); }
+        }
+        for (int k = 0; k < juce::jmin(NSTRIP, nKnobs(t)); ++k) {   /* the strip */
+            auto r = knobR(t, k);
+            const int pi = LOCK_PARAM[t][k];
+            const bool held = t == lockT && lockS >= 0;
+            const bool locked = held && p.s[t][lockS].lk[k] != 0;
+            const float v = knobValue(t, k);
+            g.setColour(held ? juce::Colour(0xff2c2f3a) : LINE);
+            g.fillRoundedRectangle(r, 3.0f);
+            g.setColour(locked ? YEL.withAlpha(0.6f) : CY.withAlpha(0.5f));
+            g.fillRoundedRectangle(r.withWidth(r.getWidth() * v), 3.0f);
+            g.setColour(t == selT && k == laneK ? YEL : TXT);
+            g.setFont(font(11.5f, true));
+            g.drawFittedText(LOCK_SHORT[t][k], r.toNearestInt().reduced(4, 0), juce::Justification::centredLeft, 1, 0.75f);
+            g.setColour(TXT);
+            g.drawFittedText(valueText(pi, v), r.reduced(4.0f, 0.0f).withTrimmedLeft(30.0f).toNearestInt(), juce::Justification::centredRight, 1, 0.7f);
+        }
+    }
+    if (padsView)
+        for (int t = 0; t < NINST; ++t) {
+            auto r = padR(t);
+            const bool hit = proc.meter[t].load() > 0.25f;
+            g.setColour(juce::Colour(0xff0a2a33).interpolatedWith(CY, hit ? 0.8f : 0.25f));
+            g.fillRoundedRectangle(r, 8.0f);
+            g.setColour(CY.withAlpha(0.6f));
+            g.drawRoundedRectangle(r, 8.0f, 1.5f);
+            g.setColour(TXT);
+            g.setFont(font(22.0f, true));
+            g.drawText(juce::String(t + 1) + "  " + INST_SHORT[t], r.reduced(12.0f), juce::Justification::topLeft);
+            g.setColour(DIMT);
+            g.setFont(font(11.0f, false));
+            g.drawText("higher = louder", r.reduced(12.0f), juce::Justification::bottomLeft);
+        }
+    {   /* the global accent */
+        g.setColour(DIMT);
+        g.setFont(font(12.5f, true));
+        g.drawText("ACCENT", juce::Rectangle<float>(NAME_X, ACC_Y, 140.0f, ACC_H), juce::Justification::centredLeft);
+        for (int i = 0; i < 16; ++i) {
+            const int s = page * 16 + i;
+            auto r = accR(i);
+            g.setColour(s < p.master ? juce::Colour(0xff1a1c23) : juce::Colour(0xff0e0f12));
+            g.fillRoundedRectangle(r, 3.0f);
+            if (p.gacc[s]) { g.setColour(juce::Colours::white); g.fillRoundedRectangle(r.reduced(2.0f), 2.0f); }
+        }
+    }
+    {   /* the lock lane */
+        const int lk = juce::jmin(laneK, nKnobs(selT) - 1), pi = LOCK_PARAM[selT][lk];
+        g.setColour(LINE);
+        g.fillRoundedRectangle(LANE_NAME_R, 4.0f);
+        g.setColour(YEL);
+        g.setFont(font(12.0f, true));
+        g.drawFittedText("LANE\n" + juce::String(INST_SHORT[selT]) + " " + LOCK_SHORT[selT][lk], LANE_NAME_R.toNearestInt().reduced(6, 4),
+                         juce::Justification::centredLeft, 2, 0.8f);
+        const float base = proc.param(pi)->getValue();
+        for (int i = 0; i < 16; ++i) {
+            const int s = page * 16 + i;
+            auto r = laneCell(i);
+            g.setColour(s < p.t[selT].len ? juce::Colour(0xff1a1c23) : juce::Colour(0xff0e0f12));
+            g.fillRect(r);
+            if (p.s[selT][s].lk[lk]) {
+                g.setColour(YEL);
+                g.fillRect(r.withTrimmedTop(r.getHeight() * (1.0f - lockValue(p.s[selT][s].lk[lk]))));
+            }
+        }
+        g.setColour(CY.withAlpha(0.6f));
+        g.fillRect(GRID_X, LANE_Y + LANE_H * (1.0f - base) - 0.5f, 16 * CELL, 1.0f);
+    }
+    {   /* below: the pattern */
+        g.setColour(DIMT);
+        g.setFont(font(12.5f, true));
+        g.drawText("PATTERN", juce::Rectangle<float>(NAME_X, BOT_Y, 140.0f, 30.0f), juce::Justification::centredLeft);
+        button(COPY_R, "COPY", false, 12.0f);
+        button(PASTE_R, "PASTE", false, 12.0f);
+        button(CLEAR_R, "CLEAR", false, 12.0f);
+        g.setColour(DIMT);
+        g.setFont(font(11.5f, true));
+        g.drawFittedText("click a step: on / off   right click: hold it   ctrl: accent   alt-drag: micro",
+                         juce::Rectangle<float>(GRID_X + 310.0f, BOT_Y, 16 * CELL - 310.0f, 30.0f).toNearestInt(), juce::Justification::centredRight, 1, 0.8f);
     }
     g.setColour(DIMT);
     g.setFont(font(12.5f, true));
-    g.drawFittedText(pickT >= 0 ? "STEP PICKED: the channel's knobs lock it.  ESC or a click beside: done." : "Click a step: on and picked. Click it again: off. Right click: accent. Right click a name: its menu.",
-                     juce::Rectangle<int>((int)GRID_X, (int)(LANE_Y + LANE_H + 14.0f), (int)(16.0f * CELL), 22), juce::Justification::centredLeft, 1, 0.85f);
-
-    /* the grid */
-    const uint32_t mutes = proc.muteMask.load(), solos = proc.soloMask.load();
-    for (int t = 0; t < NINST; ++t) {
-        const float y = TOP + (float)t * ROW;
-        if (t == chan) {
-            g.setColour(NIGHT.withAlpha(0.55f));
-            g.fillRect(NAME_X - 6.0f, y, GRID_X + 16.0f * CELL - NAME_X + 8.0f, ROW);
-        }
-        g.setColour(t == chan ? AMB : TXT);
-        g.setFont(font(14.0f, true));
-        g.drawFittedText(juce::String::fromUTF8(INST_SHORT[t]), nameR(t).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
-        /* its meter */
-        const float m = juce::jlimit(0.0f, 1.0f, std::sqrt(proc.meter[t].load()));
-        g.setColour(LINE);
-        g.fillRect(METER_X, y + 6.0f, 6.0f, ROW - 12.0f);
-        g.setColour(OCH);
-        g.fillRect(METER_X, y + 6.0f + (ROW - 12.0f) * (1.0f - m), 6.0f, (ROW - 12.0f) * m);
-        button(muteR(t), "M", ((mutes >> t) & 1u) != 0, 12.0f);
-        button(soloR(t), "S", ((solos >> t) & 1u) != 0, 12.0f);
-        const Track &tk = snap.t[t];
-        const int now = proc.stepNow[t].load();
-        for (int i = 0; i < 16; ++i) {
-            const int s = page * 16 + i;
-            const Step &st = snap.s[t][s];
-            auto r = cellR(t, i);
-            const bool in = s < tk.len, on = (st.f & S_ON) != 0;
-            g.setColour(in ? (i % 4 == 0 ? juce::Colour(0xff2b3442) : LINE) : LINE.withAlpha(0.35f));
-            g.fillRoundedRectangle(r, 3.0f);
-            if (on) {
-                const bool acc = (st.f & S_ACC) != 0;
-                g.setColour((acc ? AMB : OCH.withMultipliedSaturation(0.75f).withMultipliedBrightness(0.8f)).withAlpha(in ? 1.0f : 0.35f));
-                g.fillRoundedRectangle(r.reduced(3.0f), 2.5f);
-                if (st.rep > 1) {
-                    g.setColour(BG.withAlpha(0.8f));
-                    g.setFont(font(11.0f, true));
-                    g.drawText("x" + juce::String(st.rep), r, juce::Justification::centred);
-                }
-            }
-            if (st.locked()) {     /* a lock on it: a light corner */
-                g.setColour(LOCK);
-                juce::Path c;
-                c.addTriangle(r.getRight() - 11.0f, r.getY(), r.getRight(), r.getY(), r.getRight(), r.getY() + 11.0f);
-                g.fillPath(c);
-            }
-            if (now == s) {
-                g.setColour(TXT.withAlpha(0.55f));
-                g.drawRoundedRectangle(r, 3.0f, 2.0f);
-            }
-            if (t == pickT && s == pickS) {
-                g.setColour(LOCK);
-                g.drawRoundedRectangle(r.expanded(1.0f), 3.5f, 2.4f);
-            }
-        }
-        /* the length's end: dragged */
-        if (tk.len > page * 16 && tk.len <= page * 16 + 16) {
-            const float x = lenX(tk.len, page);
-            g.setColour(AMB.withAlpha(0.8f));
-            g.fillRoundedRectangle(x - 2.0f, y + 4.0f, 4.0f, ROW - 8.0f, 2.0f);
-        }
-    }
-    /* the global accent */
-    g.setColour(DIMT);
-    g.setFont(font(12.0f, true));
-    g.drawText("ACCENT", juce::Rectangle<float>(NAME_X, ACC_Y, 150.0f, 26.0f), juce::Justification::centredLeft);
-    for (int i = 0; i < 16; ++i) {
-        const int s = page * 16 + i;
-        auto r = accR(i);
-        g.setColour(s < snap.master ? LINE : LINE.withAlpha(0.35f));
-        g.fillRoundedRectangle(r, 3.0f);
-        if (snap.gacc[s]) {
-            g.setColour(AMB);
-            g.fillRoundedRectangle(r.reduced(3.0f), 2.0f);
-        }
-    }
-
-    /* the lane: one knob of the channel over the steps */
-    {
-        const int p = LOCK_PARAM[chan][laneK];
-        g.setColour(PLATE);
-        g.fillRoundedRectangle(LANE_NAME_R, 4.0f);
-        g.setColour(AMB);
-        g.setFont(font(13.0f, true));
-        g.drawFittedText(juce::String::fromUTF8(INST_SHORT[chan]), LANE_NAME_R.reduced(8.0f, 10.0f).withHeight(18.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
-        g.setColour(TXT);
-        g.setFont(font(15.0f, true));
-        g.drawFittedText(knobLabel(p), LANE_NAME_R.reduced(8.0f, 0.0f).withTrimmedTop(30.0f).withHeight(22.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
-        g.setColour(DIMT);
-        g.setFont(font(11.0f, true));
-        g.drawFittedText("LOCK LANE  (click: next)", LANE_NAME_R.reduced(8.0f, 0.0f).withTrimmedTop(58.0f).withHeight(18.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
-        const float knob = proc.param(p)->getValue();
-        for (int i = 0; i < 16; ++i) {
-            const int s = page * 16 + i;
-            const Step &st = snap.s[chan][s];
-            auto r = laneCell(i);
-            g.setColour(PLATE);
-            g.fillRoundedRectangle(r, 3.0f);
-            if (!(st.f & S_ON))
-                continue;
-            if (st.lk[laneK]) {
-                const float v = lockValue(st.lk[laneK]);
-                g.setColour(LOCK.withAlpha(0.85f));
-                g.fillRoundedRectangle(r.reduced(4.0f, 0.0f).withTop(r.getBottom() - 4.0f - (r.getHeight() - 8.0f) * v).withBottom(r.getBottom() - 4.0f), 2.0f);
-            } else {
-                g.setColour(DIMT.withAlpha(0.7f));
-                g.fillRect(r.getX() + 6.0f, r.getBottom() - 4.0f - (r.getHeight() - 8.0f) * knob - 1.0f, r.getWidth() - 12.0f, 2.0f);
-            }
-        }
-    }
-
-    /* the channel: every knob of the voice */
-    {
-        const juce::Rectangle<float> plate(CH_X - 10.0f, CH_Y - 4.0f, CH_W + 20.0f, 46.0f + 3.0f * KN_H + 10.0f);
-        g.setColour(PLATE);
-        g.fillRoundedRectangle(plate, 6.0f);
-        const bool locking = pickT == chan && pickS >= 0;
-        g.setColour(locking ? LOCK : AMB);
-        g.setFont(font(15.0f, true));
-        g.drawFittedText(juce::String::fromUTF8(INST_NAME[chan]).toUpperCase() + (locking ? "  -  STEP " + juce::String(pickS + 1) + " LOCKS" : juce::String("  -  CHANNEL")),
-                         juce::Rectangle<int>((int)CH_X, (int)CH_Y + 6, (int)CH_W - 120, 28), juce::Justification::centredLeft, 1, 0.75f);
-        if (locking)
-            button(UNLOCK_R, "CLEAR LOCKS", false, 12.0f);
-        const int n = nKnobs(chan);
-        for (int k = 0; k < n; ++k) {
-            const int p = LOCK_PARAM[chan][k];
-            auto r = knobR(k);
-            const bool locked = locking && snap.s[pickT][pickS].lk[k] != 0;
-            const float v = knobValue(k);
-            if (k == laneK) {
-                g.setColour(NIGHT.withAlpha(0.8f));
-                g.fillRoundedRectangle(r.reduced(4.0f), 5.0f);
-            }
-            const auto c = r.withHeight(62.0f).getCentre().translated(0.0f, 6.0f);
-            const float rad = 24.0f, a0 = juce::MathConstants<float>::pi * 1.25f, a1 = juce::MathConstants<float>::pi * 2.75f;
-            if (stepped(p)) {   /* a switch: its positions as dots, the one set lit */
-                const int ns = PARAMS[p].steps, cur = stepOf(p, v);
-                g.setColour(LINE.brighter(0.15f));
-                g.fillRoundedRectangle(juce::Rectangle<float>(rad * 2.0f + 18.0f, 30.0f).withCentre(c), 6.0f);
-                for (int q = 0; q < ns; ++q) {
-                    const float x = c.x - (float)(ns - 1) * 7.0f + (float)q * 14.0f;
-                    g.setColour(q == cur ? (locked ? LOCK : AMB) : DIMT.withAlpha(0.5f));
-                    g.fillEllipse(x - 4.0f, c.y - 4.0f, 8.0f, 8.0f);
-                }
-            } else {
-                juce::Path bgArc, valArc;
-                bgArc.addCentredArc(c.x, c.y, rad, rad, 0.0f, a0, a1, true);
-                valArc.addCentredArc(c.x, c.y, rad, rad, 0.0f, a0, a0 + (a1 - a0) * v, true);
-                g.setColour(LINE.brighter(0.2f));
-                g.strokePath(bgArc, juce::PathStrokeType(5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-                g.setColour(locked ? LOCK : AMB);
-                g.strokePath(valArc, juce::PathStrokeType(5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-                g.setColour(juce::Colour(0xff0c0f15));
-                g.fillEllipse(juce::Rectangle<float>(rad * 1.3f, rad * 1.3f).withCentre(c));
-                const float a = a0 + (a1 - a0) * v;
-                g.setColour(TXT);
-                g.drawLine(c.x + std::sin(a) * rad * 0.2f, c.y - std::cos(a) * rad * 0.2f, c.x + std::sin(a) * rad * 0.6f, c.y - std::cos(a) * rad * 0.6f, 2.2f);
-            }
+    if (lockS >= 0) {   /* the inspector */
+        const Step &st = p.s[lockT][lockS];
+        g.drawText("STEP " + juce::String(lockS + 1) + "  " + INST_SHORT[lockT] + "   (drag a field up/down, ESC lets go)",
+                   juce::Rectangle<float>(KNOB_X, RIGHT_Y, 600.0f, 20.0f), juce::Justification::centredLeft);
+        for (int f = 0; f < 4; ++f) {
+            auto r = fieldR(f);
+            g.setColour(LINE);
+            g.fillRoundedRectangle(r, 4.0f);
+            g.setColour(DIMT);
+            g.setFont(font(10.0f, true));
+            g.drawText(FIELD[f], r.reduced(6.0f, 3.0f), juce::Justification::topLeft);
             g.setColour(TXT);
-            g.setFont(font(13.0f, true));
-            g.drawFittedText(knobLabel(p), r.withTrimmedTop(66.0f).withHeight(20.0f).reduced(6.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.75f);
-            g.setColour(locked ? LOCK : DIMT);
-            g.setFont(font(12.0f, true));
-            g.drawFittedText(valueText(p, v), r.withTrimmedTop(86.0f).withHeight(18.0f).reduced(6.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.75f);
+            g.setFont(font(15.0f, true));
+            g.drawFittedText(fieldText(st, f), r.reduced(6, 3).toNearestInt(), juce::Justification::bottomRight, 1, 0.7f);
         }
+        juce::String ls;
+        for (int k = 0; k < nKnobs(lockT); ++k)
+            if (st.lk[k]) ls << LOCK_SHORT[lockT][k] << " " << valueText(LOCK_PARAM[lockT][k], lockValue(st.lk[k])) << "   ";
+        g.setColour(YEL);
+        g.setFont(font(11.0f, true));
+        g.drawFittedText(ls.isEmpty() ? juce::String("no locks: drag a knob of the strip") : "LOCKS  " + ls,
+                         juce::Rectangle<int>((int)KNOB_X, (int)RIGHT_Y + 70, 600, 16), juce::Justification::centredLeft, 1, 0.7f);
+    } else {
+        g.drawText("STEP   (right click a step: hold it - the strip locks it)", juce::Rectangle<float>(KNOB_X, RIGHT_Y, 600.0f, 20.0f),
+                   juce::Justification::centredLeft);
+    }
+    if (nKnobs(selT) > NSTRIP) {   /* MORE: the selected track's knobs past the strip */
+        const int t = selT;
         g.setColour(DIMT);
-        g.setFont(font(12.0f, true));
-        g.drawFittedText(locking ? "Turn a knob: this step's own value. Double click: back to the knob."
-                                 : "Pick a lit step to lock its knobs. Click a knob's name: it goes in the lane.",
-                         juce::Rectangle<int>((int)CH_X, (int)(plate.getBottom() + 8.0f), (int)CH_W, 36), juce::Justification::topLeft, 2, 0.85f);
+        g.setFont(font(12.5f, true));
+        g.drawText("MORE " + juce::String(INST_SHORT[t]), juce::Rectangle<float>(KNOB_X, BOT_Y, 84.0f, 30.0f), juce::Justification::centredLeft);
+        for (int k = NSTRIP; k < nKnobs(t); ++k) {
+            auto r = moreR(k - NSTRIP);
+            const bool held = t == lockT && lockS >= 0, locked = held && p.s[t][lockS].lk[k] != 0;
+            const float v = knobValue(t, k);
+            g.setColour(held ? juce::Colour(0xff2c2f3a) : LINE);
+            g.fillRoundedRectangle(r, 3.0f);
+            g.setColour(locked ? YEL.withAlpha(0.6f) : CY.withAlpha(0.5f));
+            g.fillRoundedRectangle(r.withWidth(r.getWidth() * v), 3.0f);
+            g.setColour(k == laneK ? YEL : TXT);
+            g.setFont(font(11.5f, true));
+            g.drawFittedText(LOCK_SHORT[t][k], r.toNearestInt().reduced(4, 0), juce::Justification::centredLeft, 1, 0.75f);
+            g.setColour(TXT);
+            g.drawFittedText(valueText(LOCK_PARAM[t][k], v), r.reduced(4.0f, 0.0f).withTrimmedLeft(30.0f).toNearestInt(), juce::Justification::centredRight, 1, 0.7f);
+        }
+    }
+}
+
+/* ------------------------------------------------------------------------------------------- the fields */
+int Studio::fieldGet(const Step &s, int f) const
+{
+    switch (f) {
+    case 0: return (s.f & S_ACC) ? 1 : 0;
+    case 1: return s.rep;
+    case 2: return s.odds;
+    default: return s.shift;
+    }
+}
+
+juce::String Studio::fieldText(const Step &s, int f) const
+{
+    const int v = fieldGet(s, f);
+    switch (f) {
+    case 0: return v ? "ON" : "OFF";
+    case 1: return v > 1 ? "x" + juce::String(v) : juce::String("OFF");
+    case 2: return ODDS_NAME[v];
+    default: return (v > 0 ? "+" : "") + juce::String(v) + "%";
     }
 }
 
 /* ------------------------------------------------------------------------------------------- the mouse */
-Studio::Where Studio::at(juce::Point<float> p) const
+Studio::Where Studio::at(juce::Point<float> q) const
 {
-    for (int pg = 0; pg < 4; ++pg)
-        if (pageR(pg).contains(p)) return {H_PAGE, -1, pg};
-    if (PAT_PREV.contains(p)) return {H_PAT, -1, -1};
-    if (PAT_NEXT.contains(p)) return {H_PAT, -1, 1};
-    if (pickT == chan && pickS >= 0 && UNLOCK_R.contains(p)) return {H_UNLOCK, -1, -1};
-    for (int k = 0; k < nKnobs(chan); ++k)
-        if (knobR(k).contains(p)) return {H_KNOB, chan, k};
-    if (LANE_NAME_R.contains(p)) return {H_LANE_NAME, chan, -1};
-    if (p.y >= LANE_Y && p.y < LANE_Y + LANE_H && p.x >= GRID_X && p.x < GRID_X + 16.0f * CELL)
-        return {H_LANE, chan, page * 16 + (int)((p.x - GRID_X) / CELL)};
-    if (p.y >= ACC_Y && p.y < GRID_B && p.x >= GRID_X && p.x < GRID_X + 16.0f * CELL)
-        return {H_ACC, -1, page * 16 + (int)((p.x - GRID_X) / CELL)};
-    if (p.y >= TOP && p.y < ACC_Y) {
-        const int t = (int)((p.y - TOP) / ROW);
-        const int len = snap.t[t].len;
-        if (len > page * 16 && len <= page * 16 + 16 && std::abs(p.x - lenX(len, page)) < 5.0f) return {H_LEN, t, -1};
-        if (p.x >= GRID_X && p.x < GRID_X + 16.0f * CELL) return {H_STEP, t, page * 16 + (int)((p.x - GRID_X) / CELL)};
-        if (muteR(t).contains(p)) return {H_MUTE, t, -1};
-        if (soloR(t).contains(p)) return {H_SOLO, t, -1};
-        if (nameR(t).contains(p)) return {H_NAME, t, -1};
+    for (int pg = 0; pg < 4; ++pg) if (pageR(pg).contains(q)) return {H_PAGE, -1, pg};
+    if (PADS_R.contains(q)) return {H_PADS, -1, -1};
+    if (BANK_PREV.contains(q)) return {H_BANK, -1, -1};
+    if (BANK_NEXT.contains(q)) return {H_BANK, -1, 1};
+    for (int i = 0; i < 16; ++i) if (tileR(i).contains(q)) return {H_TILE, -1, i};
+    if (SWING_R.contains(q)) return {H_SWING, -1, -1};
+    if (COPY_R.contains(q)) return {H_COPY, -1, -1};
+    if (PASTE_R.contains(q)) return {H_PASTE, -1, -1};
+    if (CLEAR_R.contains(q)) return {H_CLEAR, -1, -1};
+    if (LANE_NAME_R.contains(q)) return {H_LANE_NAME, -1, -1};
+    if (q.y >= LANE_Y && q.y < LANE_Y + LANE_H && q.x >= GRID_X && q.x < GRID_X + 16 * CELL) return {H_LANE, -1, (int)((q.x - GRID_X) / CELL)};
+    if (q.y >= ACC_Y && q.y < ACC_Y + ACC_H && q.x >= GRID_X && q.x < GRID_X + 16 * CELL) return {H_ACC, -1, (int)((q.x - GRID_X) / CELL)};
+    if (lockS >= 0) for (int f = 0; f < 4; ++f) if (fieldR(f).contains(q)) return {H_FIELD, -1, f};
+    const int selT = proc.selInst.load();
+    for (int k = NSTRIP; k < nKnobs(selT); ++k) if (moreR(k - NSTRIP).contains(q)) return {H_MORE, selT, k};
+    if (padsView) for (int t = 0; t < NINST; ++t) if (padR(t).contains(q)) return {H_PAD, t, -1};
+    for (int t = 0; t < NINST; ++t) {
+        const float y = TOP + (float)t * ROW;
+        if (q.y < y || q.y >= y + ROW) continue;
+        if (q.x < METER_X) return {H_NAME, t, -1};
+        if (q.x >= MUTE_X && q.x < MUTE_X + 26.0f) return {H_MUTE, t, -1};
+        if (q.x >= SOLO_X && q.x < SOLO_X + 26.0f) return {H_SOLO, t, -1};
+        for (int k = 0; k < juce::jmin(NSTRIP, nKnobs(t)); ++k) if (knobR(t, k).contains(q)) return {H_KNOB, t, k};
+        if (padsView) break;
+        if (std::fabs(q.x - lenX(snap.t[t].len, page)) < 5.0f) return {H_LEN, t, -1};
+        if (q.x >= GRID_X && q.x < GRID_X + 16 * CELL) return {H_STEP, t, juce::jlimit(0, 15, (int)((q.x - GRID_X) / CELL))};
     }
     return {};
 }
@@ -342,123 +410,167 @@ Studio::Where Studio::at(juce::Point<float> p) const
 void Studio::mouseDown(const juce::MouseEvent &e)
 {
     grabKeyboardFocus();
-    const auto p = e.position;
-    drag = at(p);
-    downPos = p;
+    const auto q = sheet(e.position);
+    drag = at(q);
+    downPos = q;
+    dragStart = q.y;
     moved = false;
-    erase = e.mods.isRightButtonDown();
-    const int t = drag.track, i = drag.idx;
+    const int t = drag.track;
     switch (drag.what) {
-    case H_PAGE: page = i; repaint(); break;
-    case H_PAT: {
+    case H_PAGE: page = drag.idx; padsView = false; break;
+    case H_PADS: padsView = !padsView; break;
+    case H_BANK: bank = (bank + (drag.idx > 0 ? 1 : NBANK - 1)) % NBANK; tick = 0; timerCallback(); break;
+    case H_TILE: {
         auto *par = proc.param(P_PATTERN);
         par->beginChangeGesture();
-        par->setValueNotifyingHost(valueOf(P_PATTERN, (shown() + i + NPATTERN) % NPATTERN));
+        par->setValueNotifyingHost(valueOf(P_PATTERN, bank * 16 + drag.idx));
         par->endChangeGesture();
-        pickT = pickS = -1;
+        lockT = lockS = -1;
         snap = proc.patternCopy(shown());
-        repaint();
         break;
     }
-    case H_MUTE: proc.muteMask = proc.muteMask.load() ^ (1u << t); repaint(); break;
-    case H_SOLO: proc.soloMask = proc.soloMask.load() ^ (1u << t); repaint(); break;
+    case H_SWING: dragVal = proc.param(P_SWING)->getValue(); proc.param(P_SWING)->beginChangeGesture(); break;
     case H_NAME:
-        if (e.mods.isPopupMenu() || t == chan) trackMenu(t);
-        if (t != chan) { chan = t; laneK = 0; pickT = pickS = -1; }
-        repaint();
+        if (e.mods.isPopupMenu()) trackMenu(t);
+        else { proc.selInst.store(t); proc.hit(t, 0.85f, false); }
         break;
-    case H_STEP: {
-        const bool on = (snap.s[t][i].f & S_ON) != 0;
-        if (e.mods.isPopupMenu() || e.mods.isShiftDown()) {   /* the accent */
-            edit([&](Pattern &pt) { pt.s[t][i].f = (uint8_t)(pt.s[t][i].f ^ S_ACC); if (!(pt.s[t][i].f & S_ACC) && !on) pt.s[t][i].f = 0; });
-        } else if (!on) {                                      /* on, and picked */
-            edit([&](Pattern &pt) { pt.s[t][i].f |= S_ON; });
-            pickT = t; pickS = i;
-        } else if (pickT == t && pickS == i) {                 /* again: off (its locks with it) */
-            edit([&](Pattern &pt) { pt.s[t][i] = Step(); });
-            pickT = pickS = -1;
-        } else {
-            pickT = t; pickS = i;
-        }
-        if (chan != t) { chan = t; laneK = juce::jmin(laneK, nKnobs(t) - 1); }
-        repaint();
+    case H_MUTE: proc.muteMask = proc.muteMask.load() ^ (1u << t); break;
+    case H_SOLO: proc.soloMask = proc.soloMask.load() ^ (1u << t); break;
+    case H_LANE_NAME: {
+        const int n = juce::jmax(1, nKnobs(proc.selInst.load()));
+        laneK = (juce::jmin(laneK, n - 1) + 1) % n;
         break;
     }
-    case H_ACC: edit([&](Pattern &pt) { pt.gacc[i] = !pt.gacc[i]; }); break;
-    case H_KNOB: dragStart = knobValue(i); if (pickT < 0) proc.param(LOCK_PARAM[chan][i])->beginChangeGesture(); break;
-    case H_LANE: lanePaint(p); break;
-    case H_LANE_NAME: laneK = (laneK + 1) % juce::jmax(1, nKnobs(chan)); repaint(); break;
-    case H_UNLOCK: {
-        const int pt0 = pickT, ps0 = pickS;
-        edit([&](Pattern &pt) { for (auto &v : pt.s[pt0][ps0].lk) v = 0; });
+    case H_LANE: lanePaint(q, e.mods.isPopupMenu() || e.mods.isAltDown()); break;
+    case H_ACC: { const int s = page * 16 + drag.idx; edit([&](Pattern &pt) { pt.gacc[s] = !pt.gacc[s]; }); break; }
+    case H_PAD: {
+        const auto r = padR(t);
+        proc.hit(t, juce::jlimit(0.2f, 1.0f, 1.2f - (q.y - r.getY()) / r.getHeight()), false);
+        proc.selInst.store(t);
+        break;
+    }
+    case H_FIELD: dragVal = (float)fieldGet(snap.s[lockT][lockS], drag.idx); break;
+    case H_COPY: clip = snap; clipOk = true; break;
+    case H_PASTE: if (clipOk) { const Pattern c = clip; edit([&](Pattern &pt) { pt = c; }); } break;
+    case H_CLEAR:
+        edit([&](Pattern &pt) { const auto nm = juce::String::fromUTF8(pt.name); pt.clear(); nm.copyToUTF8(pt.name, sizeof(pt.name)); });
+        lockT = lockS = -1;
+        break;
+    case H_KNOB:
+    case H_MORE: {
+        const int k = drag.idx;
+        if (e.mods.isPopupMenu()) { laneK = k; proc.selInst.store(t); drag = {}; break; }   /* right click: into the lane */
+        dragStart = q.x;
+        dragVal = knobValue(t, k);
+        if (!(t == lockT && lockS >= 0)) proc.param(LOCK_PARAM[t][k])->beginChangeGesture();
+        break;
+    }
+    case H_STEP: {
+        const int s = page * 16 + drag.idx;
+        if (e.mods.isPopupMenu()) {   /* hold the step (again: let go) */
+            const bool same = lockT == t && lockS == s;
+            lockT = same ? -1 : t;
+            lockS = same ? -1 : s;
+            if (!same) proc.selInst.store(t);
+            drag = {};
+            break;
+        }
+        if (e.mods.isAltDown()) { dragStart = q.x; dragVal = snap.s[t][s].shift; break; }
+        const bool acc = e.mods.isCommandDown() || e.mods.isCtrlDown();
+        edit([&](Pattern &pt) {
+            Step &st = pt.s[t][s];
+            if (acc) { st.f |= S_ON; st.f = (uint8_t)(st.f ^ S_ACC); }
+            else if (st.f & S_ON) st = Step();   /* off: its locks with it */
+            else st.f |= S_ON;
+        });
+        if (lockT == t && lockS == s && !(snap.s[t][s].f & S_ON)) lockT = lockS = -1;
         break;
     }
     default:
-        if (pickT >= 0) { pickT = pickS = -1; repaint(); }
         break;
     }
+    repaint();
 }
 
 void Studio::mouseDrag(const juce::MouseEvent &e)
 {
-    const auto p = e.position;
-    if (p.getDistanceFrom(downPos) > 3.0f) moved = true;
+    const auto q = sheet(e.position);
+    if (q.getDistanceFrom(downPos) > 3.0f) moved = true;
+    const int t = drag.track;
     switch (drag.what) {
-    case H_KNOB: {
-        const int pr = LOCK_PARAM[chan][drag.idx];
-        if (stepped(pr) && !moved) break;
-        knobSet(drag.idx, dragStart + (downPos.y - p.y) / 200.0f, false, false);
+    case H_LANE: lanePaint(q, e.mods.isPopupMenu() || e.mods.isAltDown()); break;
+    case H_SWING: proc.param(P_SWING)->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, dragVal + (q.x - downPos.x) / SWING_R.getWidth())); break;
+    case H_FIELD: {
+        const int f = drag.idx, ts = lockT, ss = lockS;
+        const int v = (int)std::lround(dragVal + (dragStart - q.y) / (f == 3 ? 2.0f : 12.0f));
+        edit([&](Pattern &pt) {
+            Step &st = pt.s[ts][ss];
+            st.f |= S_ON;
+            if (f == 0) st.f = (uint8_t)(v > 0 ? (st.f | S_ACC) : (st.f & ~S_ACC));
+            else if (f == 1) st.rep = (uint8_t)juce::jlimit(1, 8, v);
+            else if (f == 2) st.odds = (uint8_t)juce::jlimit(0, NODDS - 1, v);
+            else st.shift = (int8_t)juce::jlimit(-50, 50, v);
+        });
         break;
     }
-    case H_LANE: lanePaint(p); break;
     case H_LEN: {
-        const int t = drag.track;
-        const int len = juce::jlimit(1, MAXSTEP, page * 16 + (int)std::lround((p.x - GRID_X) / CELL));
+        const int len = juce::jlimit(1, MAXSTEP, page * 16 + (int)std::lround((q.x - GRID_X) / CELL));
         if (len != snap.t[t].len) edit([&](Pattern &pt) { pt.t[t].len = (uint8_t)len; });
         break;
     }
-    default: break;
+    case H_KNOB:
+    case H_MORE:
+        knobSet(t, drag.idx, dragVal + (q.x - dragStart) / KNOB_W * (e.mods.isAltDown() ? 0.2f : 1.0f));
+        break;
+    case H_STEP: {
+        if (!e.mods.isAltDown()) break;
+        const int s = page * 16 + drag.idx;
+        const int m = juce::jlimit(-50, 50, (int)std::lround(dragVal + (q.x - dragStart) / CELL * 100.0f));
+        edit([&](Pattern &pt) { pt.s[t][s].shift = (int8_t)m; });
+        break;
     }
+    default: return;
+    }
+    repaint();
 }
 
 void Studio::mouseUp(const juce::MouseEvent &)
 {
-    if (drag.what == H_KNOB) {
-        const int k = drag.idx, pr = LOCK_PARAM[chan][k];
-        if (!moved) {
-            laneK = k;   /* a click: this knob goes in the lane; a switch also steps on */
-            if (stepped(pr))
-                knobSet(k, valueOf(pr, (stepOf(pr, knobValue(k)) + 1) % PARAMS[pr].steps), false, false);
-        }
-        if (pickT < 0)
-            proc.param(pr)->endChangeGesture();
-        repaint();
+    if (drag.what == H_SWING) proc.param(P_SWING)->endChangeGesture();
+    if (drag.what == H_KNOB || drag.what == H_MORE) {
+        const int t = drag.track, k = drag.idx, p = LOCK_PARAM[t][k];
+        if (!moved && stepped(p))   /* a switch clicked: its next position */
+            knobSet(t, k, valueOf(p, (stepOf(p, knobValue(t, k)) + 1) % PARAMS[p].steps));
+        if (!(t == lockT && lockS >= 0)) proc.param(p)->endChangeGesture();
     }
     drag = {};
+    repaint();
 }
 
 void Studio::mouseDoubleClick(const juce::MouseEvent &e)
 {
-    auto w = at(e.position);
-    if (w.what != H_KNOB) return;
-    const int k = w.idx;
-    if (pickT == chan && pickS >= 0) {   /* the lock off: the knob again */
-        const int t = pickT, s = pickS;
+    const auto w = at(sheet(e.position));
+    if (w.what != H_KNOB && w.what != H_MORE) return;
+    const int t = w.track, k = w.idx;
+    if (t == lockT && lockS >= 0) {   /* the lock off: the knob again */
+        const int s = lockS;
         edit([&](Pattern &pt) { pt.s[t][s].lk[k] = 0; });
     } else {
-        knobSet(k, PARAMS[LOCK_PARAM[chan][k]].def, true, true);
+        auto *p = proc.param(LOCK_PARAM[t][k]);
+        p->beginChangeGesture();
+        p->setValueNotifyingHost(PARAMS[LOCK_PARAM[t][k]].def);
+        p->endChangeGesture();
     }
 }
 
-void Studio::lanePaint(juce::Point<float> p)
+void Studio::lanePaint(juce::Point<float> q, bool erase)
 {
-    if (p.x < GRID_X || p.x >= GRID_X + 16.0f * CELL) return;
-    const int s = page * 16 + (int)((p.x - GRID_X) / CELL), t = chan, k = laneK;
-    if (!(snap.s[t][s].f & S_ON)) return;
-    const auto r = laneCell(0);
-    const float v = juce::jlimit(0.0f, 1.0f, (r.getBottom() - 4.0f - p.y) / (r.getHeight() - 8.0f));
-    const int pr = LOCK_PARAM[t][k];
-    const uint8_t b = erase ? 0 : lockByte(stepped(pr) ? valueOf(pr, stepOf(pr, v)) : v);
+    const int t = proc.selInst.load(), i = juce::jlimit(0, 15, (int)((q.x - GRID_X) / CELL)), s = page * 16 + i;
+    const int k = juce::jmin(laneK, nKnobs(t) - 1), p = LOCK_PARAM[t][k];
+    if (!erase && !(snap.s[t][s].f & S_ON)) return;   /* (locks ride on hits) */
+    float v = juce::jlimit(0.0f, 1.0f, 1.0f - (q.y - LANE_Y) / LANE_H);
+    if (stepped(p)) v = valueOf(p, stepOf(p, v));
+    const uint8_t b = erase ? 0 : lockByte(v);
     if (snap.s[t][s].lk[k] != b) edit([&](Pattern &pt) { pt.s[t][s].lk[k] = b; });
 }
 
@@ -474,14 +586,14 @@ void Studio::trackMenu(int t)
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [this, t](int r) {
         if (r >= 100) edit([&](Pattern &pt) { pt.t[t].len = (uint8_t)(r - 100); });
         else if (r == 1) edit([&](Pattern &pt) { for (auto &st : pt.s[t]) for (auto &v : st.lk) v = 0; });
-        else if (r == 2) { edit([&](Pattern &pt) { for (auto &st : pt.s[t]) st = Step(); }); if (pickT == t) pickT = pickS = -1; }
+        else if (r == 2) { edit([&](Pattern &pt) { for (auto &st : pt.s[t]) st = Step(); }); if (lockT == t) lockT = lockS = -1; }
     });
 }
 
 bool Studio::keyPressed(const juce::KeyPress &k)
 {
-    if (k == juce::KeyPress::escapeKey && pickT >= 0) {
-        pickT = pickS = -1;
+    if (k == juce::KeyPress::escapeKey && lockS >= 0) {
+        lockT = lockS = -1;
         repaint();
         return true;
     }

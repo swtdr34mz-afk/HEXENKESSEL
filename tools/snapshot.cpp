@@ -161,19 +161,24 @@ int main(int argc, char **argv)
             auto &st = dynamic_cast<HexenkesselEditor *>(qe.get())->getStudio();
             const int pi = hk::stepOf(hk::P_PATTERN, q.param(hk::P_PATTERN)->getValue());
             auto before = q.patternCopy(pi);
+            const int selBefore = q.selInst.load();
             int s0 = 0;
             while (s0 < 16 && (before.s[hk::I_BD2][s0].f & hk::S_ON)) ++s0;
             const float knob = q.param(hk::P_BD2_PITCH)->getValue();
             auto t = juce::Time::getCurrentTime();
             juce::ModifierKeys left(juce::ModifierKeys::leftButtonModifier);
             auto ev = [&](juce::Point<float> p0, juce::ModifierKeys m) { return juce::MouseEvent(src, p0, m, 1.0f, 0, 0, 0, 0, &st, &st, t, p0, t, 1, false); };
-            juce::Point<float> cell(178.0f + (float)s0 * 44.0f + 22.0f, 62.0f + 39.0f * hk::I_BD2 + 19.0f);
-            st.mouseDown(ev(cell, left));
+            const float k = 0.875f;   /* (the view's sheet is 1600 wide, the panel 1400) */
+            juce::Point<float> cell((166.0f + (float)s0 * 50.0f + 25.0f) * k, (70.0f + 52.0f * hk::I_BD2 + 26.0f) * k);
+            juce::ModifierKeys right(juce::ModifierKeys::rightButtonModifier | juce::ModifierKeys::popupMenuClickModifier);
+            st.mouseDown(ev(cell, left));                 /* on */
             st.mouseUp(ev(cell, juce::ModifierKeys()));
-            juce::Point<float> kn(912.0f + 59.0f, 62.0f + 46.0f + 40.0f);
+            st.mouseDown(ev(cell, right));                /* held */
+            st.mouseUp(ev(cell, juce::ModifierKeys()));
+            juce::Point<float> kn((990.0f + 39.0f) * k, (70.0f + 52.0f * hk::I_BD2 + 26.0f) * k);
             st.mouseDown(ev(kn, left));
-            st.mouseDrag(ev(kn.translated(0.0f, -60.0f), left));
-            st.mouseUp(ev(kn.translated(0.0f, -60.0f), juce::ModifierKeys()));
+            st.mouseDrag(ev(kn.translated(40.0f, 0.0f), left));
+            st.mouseUp(ev(kn.translated(40.0f, 0.0f), juce::ModifierKeys()));
             auto after = q.patternCopy(pi);
             bool lit = (after.s[hk::I_BD2][s0].f & hk::S_ON) != 0, locked = after.s[hk::I_BD2][s0].lk[0] != 0;
             bool knobSame = std::abs(q.param(hk::P_BD2_PITCH)->getValue() - knob) < 1e-6f;
@@ -181,6 +186,7 @@ int main(int argc, char **argv)
             if (!(lit && locked && knobSame))
                 return 1;
             q.setPattern(pi, before);
+            q.selInst.store(selBefore);
         }
         panel.poll();
         click(key(1), KY);                                        /* a step on BD1 */

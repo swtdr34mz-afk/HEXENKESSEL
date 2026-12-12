@@ -6,17 +6,30 @@
 
 namespace hk
 {
+/* (the first seven: the STUDIO strip's; the rest under MORE) */
 const int LOCK_PARAM[NINST][NLOCK] = {
-    {P_BD1_PITCH, P_BD1_PDECAY, P_BD1_PAMT, P_BD1_DECAY, P_BD1_CLICK, P_BD1_SUB, P_BD1_WAVE, P_BD1_LEVEL, -1, -1, -1, -1},
+    {P_BD1_PITCH, P_BD1_DECAY, P_BD1_PAMT, P_BD1_PDECAY, P_BD1_CLICK, P_BD1_SUB, P_BD1_LEVEL, P_BD1_WAVE, -1, -1, -1, -1},
     {P_BD2_PITCH, P_BD2_DECAY, P_BD2_TONE, P_BD2_LEVEL, -1, -1, -1, -1, -1, -1, -1, -1},
-    {P_MA_PITCH, P_MA_DETUNE, P_MA_M1, P_MA_M2, P_MA_PDECAY, P_MA_PAMT, P_MA_DECAY, P_MA_CLICK, P_MA_NPITCH, P_MA_NDECAY, P_MA_NLEVEL, P_MA_LEVEL},
-    {P_SD_PITCH, P_SD_DECAY, P_SD_FMODE, P_SD_RES, P_SD_CUTOFF, P_SD_TONE, P_SD_BLEND, P_SD_LEVEL, -1, -1, -1, -1},
-    {P_CP_PITCH, P_CP_SUSTAIN, P_CP_RDECAY, P_CP_REV, P_CP_CUTOFF, P_CP_FILT, P_CP_LEVEL, -1, -1, -1, -1, -1},
-    {P_RS_PITCH, P_RS_MODE, P_RS_MDECAY, P_RS_CUTOFF, P_RS_RES, P_RS_FILT, P_RS_FMOD, P_RS_LEVEL, -1, -1, -1, -1},
+    {P_MA_PITCH, P_MA_DECAY, P_MA_NDECAY, P_MA_NLEVEL, P_MA_CLICK, P_MA_PAMT, P_MA_LEVEL, P_MA_DETUNE, P_MA_M1, P_MA_M2, P_MA_PDECAY, P_MA_NPITCH},
+    {P_SD_PITCH, P_SD_DECAY, P_SD_CUTOFF, P_SD_TONE, P_SD_BLEND, P_SD_RES, P_SD_LEVEL, P_SD_FMODE, -1, -1, -1, -1},
+    {P_CP_PITCH, P_CP_SUSTAIN, P_CP_RDECAY, P_CP_CUTOFF, P_CP_REV, P_CP_FILT, P_CP_LEVEL, -1, -1, -1, -1, -1},
+    {P_RS_PITCH, P_RS_MDECAY, P_RS_CUTOFF, P_RS_RES, P_RS_FMOD, P_RS_MODE, P_RS_LEVEL, P_RS_FILT, -1, -1, -1, -1},
     {P_HH_PITCH, P_HH_DECAY, P_HH_CUTOFF, P_HH_FILT, P_CH_LEVEL, -1, -1, -1, -1, -1, -1, -1},
     {P_HH_PITCH, P_HH_DECAY, P_HH_CUTOFF, P_HH_FILT, P_OH_LEVEL, -1, -1, -1, -1, -1, -1, -1},
     {P_CR_PITCH, P_CR_DECAY, P_CY_SELECT, P_CR_LEVEL, -1, -1, -1, -1, -1, -1, -1, -1},
     {P_RD_PITCH, P_RD_DECAY, P_CY_SELECT, P_RD_LOOP, P_RD_LEVEL, -1, -1, -1, -1, -1, -1, -1},
+};
+const char *const LOCK_SHORT[NINST][NLOCK] = {
+    {"TUN", "DEC", "SWD", "SWT", "CLK", "SUB", "LEV", "WAV"},
+    {"TUN", "DEC", "TON", "LEV"},
+    {"TUN", "DEC", "NDC", "NLV", "CLK", "SWD", "LEV", "DET", "OS1", "OS2", "SWT", "NTN"},
+    {"TUN", "DEC", "CUT", "TON", "BLD", "RES", "LEV", "FLT"},
+    {"TUN", "SUS", "RVD", "CUT", "REV", "FLT", "LEV"},
+    {"TUN", "DEC", "CUT", "RES", "FMD", "MOD", "LEV", "FLT"},
+    {"TUN", "DEC", "CUT", "FLT", "LEV"},
+    {"TUN", "DEC", "CUT", "FLT", "LEV"},
+    {"TUN", "DEC", "SET", "LEV"},
+    {"TUN", "DEC", "SET", "LOP", "LEV"},
 };
 const float SCALE_SPEED[NSCALE] = {0.125f, 0.25f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f, 4.0f};
 const char *const SCALE_NAME[NSCALE] = {"1/8", "1/4", "1/2", "3/4", "1", "3/2", "2", "4"};

@@ -414,7 +414,7 @@ int main()
         float f0 = zcFreq(plain, 48000.0f, 4800, 19200), f1 = zcFreq(high, 48000.0f, 4800, 19200);
         CHECK(f1 > f0 * 1.3f, "pitch lock: kick %g Hz, locked %g Hz", f0, f1);
         Hit hd;
-        hd.lk[3] = lockByte(0.05f);   /* BD1's DECAY */
+        hd.lk[1] = lockByte(0.05f);   /* BD1's DECAY */
         auto shrt = renderHit(48000.0f, I_BD1, hd, 1.0f, *e, set);
         double ep = 0, es = 0;
         for (int i = 24000; i < 48000; ++i) { ep += (double)plain[(size_t)i] * plain[(size_t)i]; es += (double)shrt[(size_t)i] * shrt[(size_t)i]; }

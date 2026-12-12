@@ -176,7 +176,7 @@ HexenkesselEditor::HexenkesselEditor(HexenkesselProcessor &p) : AudioProcessorEd
         bar.onStudio();
         if (auto *pk = std::getenv("HK_PICK")) {
             auto a = juce::StringArray::fromTokens(pk, ",", "");
-            if (a.size() == 2) studio.pick(a[0].getIntValue(), a[1].getIntValue());
+            if (a.size() == 2) studio.hold(a[0].getIntValue(), a[1].getIntValue());
         }
     }
     const double W = hkui::Panel::W, H = hkui::Panel::H + hkui::Bar::H;
