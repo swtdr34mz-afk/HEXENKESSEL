@@ -7,6 +7,7 @@
  * rate, drop-sample: crunchy when low. Each voice has its own "component tolerance" (a few tenths of a percent of
  * tune and level, seeded) and a little drift from hit to hit, as analog drums do. */
 #pragma once
+#include <cstdint>
 #include "Dsp.h"
 #include "Params.h"
 
@@ -17,6 +18,7 @@ using namespace df;
 struct Hit {
     float vel = 1.0f;     /* 0..1 */
     bool accent = false;
+    uint8_t lk[12] = {};   /* the step's parameter locks (hk::LOCK_PARAM, NLOCK): 0 none, 1..255 the value */
 };
 
 struct VoiceBase {

@@ -82,6 +82,18 @@ private:
      * mouse, MIDI or the phone never steps the sound - no crackle) */
     float ps[NPARAM] = {};
     float glide = 0.001f;
+    /* the parameter locks each voice's last hit brought (STUDIO), and which hat was hit last (they share a circuit) */
+    uint8_t lockNow[NINST][NLOCK] = {};
+    int lastHat = I_CH;
+    bool anyLock(int i) const
+    {
+        for (uint8_t v : lockNow[i])
+            if (v)
+                return true;
+        return false;
+    }
+    void lockOn(float *v, int inst, float *keep) const;
+    void lockOff(float *v, int inst, const float *keep) const;
     Bd1 bd1;
     Bd2 bd2;
     Machine mach;

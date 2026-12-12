@@ -12,6 +12,7 @@
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 #include "ui/Panel.h"
+#include "ui/Studio.h"
 
 namespace hkui
 {
@@ -46,9 +47,11 @@ public:
     void mouseMove(const juce::MouseEvent &) override { repaint(); }
     void mouseExit(const juce::MouseEvent &) override { repaint(); }
     std::function<void(float)> onSize;           /* A- / A+ */
+    std::function<void()> onStudio;              /* PANEL / STUDIO */
+    bool studio = false;
 
 private:
-    enum { B_PREV, B_NEXT, B_KIT, B_SAVE, B_SMALLER, B_BIGGER, B_MODE, B_OUTS, B_MAP, NB };
+    enum { B_PREV, B_NEXT, B_KIT, B_SAVE, B_SMALLER, B_BIGGER, B_MODE, B_OUTS, B_MAP, B_STUDIO, NB };
     juce::Rectangle<float> box(int b) const;
     void timerCallback() override;
     void kitMenu();
@@ -69,6 +72,7 @@ public:
     void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff0d0c0a)); }
     void resized() override;
     hkui::Panel &getPanel() { return panel; }
+    hkui::Studio &getStudio() { return studio; }
     szoom::Driver &getZoom() { return *zoom; }
 
 private:
@@ -77,6 +81,7 @@ private:
     hkui::Bar bar{proc};
     juce::Component holder;                       /* (the panel's place, under the bar: the zoom works in it) */
     hkui::Panel panel;
+    hkui::Studio studio{proc};                    /* (the STUDIO view: in the panel's place, the bar's key switches) */
     std::unique_ptr<szoom::Driver> zoom;
     bool sized = false;
 private:

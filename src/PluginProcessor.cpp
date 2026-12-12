@@ -17,7 +17,7 @@ juce::String textOf(int p, float v)
     return b;
 }
 
-/* a pattern into a stream and back (the project's state, version 1) */
+/* a pattern into a stream and back (the project's state; version 2 adds the steps' parameter locks after it) */
 void writePat(juce::OutputStream &o, const Pattern &p)
 {
     o.writeByte((char)p.master);
@@ -40,9 +40,30 @@ void writePat(juce::OutputStream &o, const Pattern &p)
             o.writeByte((char)st.shift);
         }
     }
+    /* (version 2) the locks: how many steps have any, then each: track, step, which (a bit each), their values */
+    int n = 0;
+    for (int t = 0; t < NINST; ++t)
+        for (int s = 0; s < MAXSTEP; ++s)
+            n += p.s[t][s].locked() ? 1 : 0;
+    o.writeShort((short)n);
+    for (int t = 0; t < NINST; ++t)
+        for (int s = 0; s < MAXSTEP; ++s) {
+            const Step &st = p.s[t][s];
+            if (!st.locked())
+                continue;
+            o.writeByte((char)t);
+            o.writeByte((char)s);
+            int mask = 0;
+            for (int k = 0; k < NLOCK; ++k)
+                mask |= st.lk[k] ? 1 << k : 0;
+            o.writeShort((short)mask);
+            for (int k = 0; k < NLOCK; ++k)
+                if (st.lk[k])
+                    o.writeByte((char)st.lk[k]);
+        }
 }
 
-void readPat(juce::InputStream &in, Pattern &p)
+void readPat(juce::InputStream &in, Pattern &p, int version)
 {
     p.clear();
     p.master = (uint8_t)juce::jlimit(1, MAXSTEP, (int)(uint8_t)in.readByte());
@@ -61,6 +82,19 @@ void readPat(juce::InputStream &in, Pattern &p)
             st.rep = (uint8_t)juce::jlimit(1, 8, (int)(uint8_t)in.readByte());
             st.odds = (uint8_t)juce::jlimit(0, NODDS - 1, (int)(uint8_t)in.readByte());
             st.shift = (int8_t)juce::jlimit(-50, 50, (int)(int8_t)in.readByte());
+        }
+    }
+    if (version >= 2) {
+        int n = juce::jlimit(0, NINST * MAXSTEP, (int)in.readShort());
+        for (int i = 0; i < n && !in.isExhausted(); ++i) {
+            int t = (uint8_t)in.readByte(), s = (uint8_t)in.readByte();
+            int mask = (uint16_t)in.readShort();
+            for (int k = 0; k < 16; ++k)
+                if ((mask >> k) & 1) {
+                    auto v = (uint8_t)in.readByte();
+                    if (t < NINST && s < MAXSTEP && k < NLOCK && LOCK_PARAM[t][k] >= 0)
+                        p.s[t][s].lk[k] = v;
+                }
         }
     }
 }
@@ -587,7 +621,7 @@ void HexenkesselProcessor::getStateInformation(juce::MemoryBlock &destData)
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     /* the patterns: only those not empty, each with its number */
     juce::MemoryOutputStream pats;
-    pats.writeInt(1);
+    pats.writeInt(2);
     {
         const juce::SpinLock::ScopedLockType l(patLock);
         int cnt = 0;
@@ -623,7 +657,8 @@ void HexenkesselProcessor::setStateInformation(const void *data, int sizeInBytes
     juce::MemoryBlock mb;
     if (mb.fromBase64Encoding(xml->getStringAttribute("patterns"))) {
         juce::MemoryInputStream in(mb, false);
-        if (in.readInt() == 1) {
+        const int version = in.readInt();
+        if (version == 1 || version == 2) {
             std::vector<Pattern> ps((size_t)NPATTERN);
             int cnt = juce::jlimit(0, NPATTERN, in.readInt());
             bool ok = true;
@@ -632,7 +667,7 @@ void HexenkesselProcessor::setStateInformation(const void *data, int sizeInBytes
                 if (i < 0 || i >= NPATTERN || in.isExhausted())
                     ok = false;
                 else
-                    readPat(in, ps[(size_t)i]);
+                    readPat(in, ps[(size_t)i], version);
             }
             if (ok) {
                 const juce::SpinLock::ScopedLockType l(patLock);

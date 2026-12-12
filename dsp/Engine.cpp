@@ -6,6 +6,18 @@
 
 namespace hk
 {
+const int LOCK_PARAM[NINST][NLOCK] = {
+    {P_BD1_PITCH, P_BD1_PDECAY, P_BD1_PAMT, P_BD1_DECAY, P_BD1_CLICK, P_BD1_SUB, P_BD1_WAVE, P_BD1_LEVEL, -1, -1, -1, -1},
+    {P_BD2_PITCH, P_BD2_DECAY, P_BD2_TONE, P_BD2_LEVEL, -1, -1, -1, -1, -1, -1, -1, -1},
+    {P_MA_PITCH, P_MA_DETUNE, P_MA_M1, P_MA_M2, P_MA_PDECAY, P_MA_PAMT, P_MA_DECAY, P_MA_CLICK, P_MA_NPITCH, P_MA_NDECAY, P_MA_NLEVEL, P_MA_LEVEL},
+    {P_SD_PITCH, P_SD_DECAY, P_SD_FMODE, P_SD_RES, P_SD_CUTOFF, P_SD_TONE, P_SD_BLEND, P_SD_LEVEL, -1, -1, -1, -1},
+    {P_CP_PITCH, P_CP_SUSTAIN, P_CP_RDECAY, P_CP_REV, P_CP_CUTOFF, P_CP_FILT, P_CP_LEVEL, -1, -1, -1, -1, -1},
+    {P_RS_PITCH, P_RS_MODE, P_RS_MDECAY, P_RS_CUTOFF, P_RS_RES, P_RS_FILT, P_RS_FMOD, P_RS_LEVEL, -1, -1, -1, -1},
+    {P_HH_PITCH, P_HH_DECAY, P_HH_CUTOFF, P_HH_FILT, P_CH_LEVEL, -1, -1, -1, -1, -1, -1, -1},
+    {P_HH_PITCH, P_HH_DECAY, P_HH_CUTOFF, P_HH_FILT, P_OH_LEVEL, -1, -1, -1, -1, -1, -1, -1},
+    {P_CR_PITCH, P_CR_DECAY, P_CY_SELECT, P_CR_LEVEL, -1, -1, -1, -1, -1, -1, -1, -1},
+    {P_RD_PITCH, P_RD_DECAY, P_CY_SELECT, P_RD_LOOP, P_RD_LEVEL, -1, -1, -1, -1, -1, -1, -1},
+};
 const float SCALE_SPEED[NSCALE] = {0.125f, 0.25f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f, 4.0f};
 const char *const SCALE_NAME[NSCALE] = {"1/8", "1/4", "1/2", "3/4", "1", "3/2", "2", "4"};
 const char *const DIR_NAME[NDIR] = {"FWD", "BWD", "PP", "PP2", "RND"};
@@ -99,6 +111,9 @@ void Engine::prepare(float sampleRate)
 /* every voice silent and as built (the same seeds: the same "components" each time) */
 void Engine::reset()
 {
+    for (auto &v : lockNow)
+        for (auto &k : v)
+            k = 0;
     bd1 = Bd1();
     bd2 = Bd2();
     mach = Machine();
@@ -137,10 +152,37 @@ void Engine::reset()
         ps[i] = par[i];
 }
 
+/* a voice's locks laid over a parameter view (the old values kept in keep[]) and taken off again */
+void Engine::lockOn(float *v, int inst, float *keep) const
+{
+    for (int k = 0; k < NLOCK; ++k) {
+        const int p = LOCK_PARAM[inst][k];
+        if (p >= 0) {
+            keep[k] = v[p];
+            if (lockNow[inst][k])
+                v[p] = lockValue(lockNow[inst][k]);
+        }
+    }
+}
+
+void Engine::lockOff(float *v, int inst, const float *keep) const
+{
+    for (int k = NLOCK - 1; k >= 0; --k)
+        if (LOCK_PARAM[inst][k] >= 0)
+            v[LOCK_PARAM[inst][k]] = keep[k];
+}
+
 void Engine::play(int inst, Hit h)
 {
     if ((live.mute >> inst) & 1u)
         return;
+    /* the hit's locks hold for its voice until the next hit (a hit without any: the knobs again) */
+    for (int k = 0; k < NLOCK; ++k)
+        lockNow[inst][k] = h.lk[k];
+    if (inst == I_CH || inst == I_OH)
+        lastHat = inst;
+    float keep[NLOCK];
+    lockOn(par, inst, keep);
     switch (inst) {
     case I_BD1: bd1.trigger(h, par); break;
     case I_BD2: bd2.trigger(h, par); break;
@@ -154,6 +196,7 @@ void Engine::play(int inst, Hit h)
     case I_RD: ride.trigger(h, par); break;
     default: break;
     }
+    lockOff(par, inst, keep);
 }
 
 /* The events of [sFrom, sTo) (samples of this block; ppq0 the clock at sample 0) from a pattern. The master cycle:
@@ -210,6 +253,8 @@ void Engine::collect(const Pattern &pat, long long sFrom, long long sTo, double 
                     e.inst = (uint8_t)tr;
                     e.h.vel = k ? 0.82f : 1.0f;
                     e.h.accent = acc && k == 0;
+                    for (int q = 0; q < NLOCK; ++q)
+                        e.h.lk[q] = st.lk[q];
                 }
             }
         }
@@ -289,15 +334,20 @@ void Engine::renderOne(float &outL, float &outR)
         ps[g] += (par[g] - ps[g]) * glide;
     const float *par = ps;   /* (from here on: the glided view) */
     float y[NINST];
-    y[I_BD1] = bd1.tick(par);
-    y[I_BD2] = bd2.tick(par);
-    y[I_MACH] = mach.tick(par);
-    y[I_SD] = sd.tick(par);
-    y[I_CP] = cp.tick(par);
-    y[I_RS] = rs.tick(par);
-    hats.tick(par, y[I_CH], y[I_OH]);
-    y[I_CR] = crash.tick(par);
-    y[I_RD] = ride.tick(par);
+    /* each voice hears the knobs with its last hit's locks over them */
+    float keep[NLOCK];
+#define HK_LOCKED(inst, expr) \
+    if (anyLock(inst)) { lockOn(ps, inst, keep); expr; lockOff(ps, inst, keep); } else { expr; }
+    HK_LOCKED(I_BD1, y[I_BD1] = bd1.tick(par))
+    HK_LOCKED(I_BD2, y[I_BD2] = bd2.tick(par))
+    HK_LOCKED(I_MACH, y[I_MACH] = mach.tick(par))
+    HK_LOCKED(I_SD, y[I_SD] = sd.tick(par))
+    HK_LOCKED(I_CP, y[I_CP] = cp.tick(par))
+    HK_LOCKED(I_RS, y[I_RS] = rs.tick(par))
+    HK_LOCKED(lastHat, hats.tick(par, y[I_CH], y[I_OH]))
+    HK_LOCKED(I_CR, y[I_CR] = crash.tick(par))
+    HK_LOCKED(I_RD, y[I_RD] = ride.tick(par))
+#undef HK_LOCKED
     /* the stereo picture: each voice's PAN (by default the drums in the middle, the metal a little apart) */
     float PAN[NINST];
     for (int i = 0; i < NINST; ++i)

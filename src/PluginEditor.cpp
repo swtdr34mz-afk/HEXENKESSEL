@@ -13,7 +13,7 @@ const juce::Colour YELLOW(0xffc8901a), AMBER(0xffffa11c);
 
 juce::Rectangle<float> Bar::box(int b) const
 {
-    static const float X[NB][2] = {{14, 40}, {60, 40}, {110, 430}, {552, 90}, {1286, 46}, {1340, 46}, {742, 64}, {810, 60}, {874, 62}};
+    static const float X[NB][2] = {{14, 40}, {60, 40}, {110, 430}, {552, 90}, {1286, 46}, {1340, 46}, {742, 64}, {810, 60}, {874, 62}, {1194, 84}};
     return {X[b][0], 7.0f, X[b][1], (float)H - 14.0f};
 }
 
@@ -72,13 +72,14 @@ void Bar::paint(juce::Graphics &g)
             continue;
         }
         juce::String t = b == B_PREV ? juce::String::fromUTF8("\xe2\x97\x80") : b == B_NEXT ? juce::String::fromUTF8("\xe2\x96\xb6")
-                         : b == B_SAVE ? "SAVE" : b == B_SMALLER ? "A-" : "A+";
+                         : b == B_SAVE ? "SAVE" : b == B_SMALLER ? "A-" : b == B_BIGGER ? "A+" : (studio ? "PANEL" : "STUDIO");
+        if (b == B_STUDIO)
+            g.setColour(studio ? juce::Colour(0xffe8b02a) : juce::Colour(0xffeae2d2));
         g.drawFittedText(t, r.toNearestInt(), juce::Justification::centred, 1, 0.8f);
     }
     g.setColour(YELLOW);
     g.setFont(font(15.0f, true));
     g.drawText("KIT", juce::Rectangle<float>(660, 0, 50, (float)H), juce::Justification::centredLeft);
-    g.drawText("SIZE", juce::Rectangle<float>(1210, 0, 66, (float)H), juce::Justification::centredRight);
 }
 
 void Bar::kitMenu()
@@ -148,6 +149,7 @@ void Bar::mouseDown(const juce::MouseEvent &e)
     case B_MODE: proc.dawMode = !proc.dawMode.load(); break;   /* DAWLESS: the sequencer plays; DAW: the notes do */
     case B_OUTS: proc.splitOuts = !proc.splitOuts.load(); break;
     case B_MAP: proc.gmMap = !proc.gmMap.load(); break;
+    case B_STUDIO: studio = !studio; repaint(); if (onStudio) onStudio(); break;
     default: break;
     }
     timerCallback();
@@ -163,6 +165,20 @@ HexenkesselEditor::HexenkesselEditor(HexenkesselProcessor &p) : AudioProcessorEd
     zoom = std::make_unique<szoom::Driver>(holder, panel, (float)hkui::Panel::W, (float)hkui::Panel::H, juce::Colour(0xffe0a21e),
                                            juce::Colour(0xff17140e), &panel.sharp);
     zoom->setSections(panel.zoomSections());
+    holder.addChildComponent(studio);
+    bar.onStudio = [this] {
+        studio.setVisible(bar.studio);
+        panel.setVisible(!bar.studio);
+        if (bar.studio) studio.grabKeyboardFocus();
+    };
+    if (std::getenv("HK_STUDIO") != nullptr) {   /* (the snapshot tool's: the STUDIO view, a step picked) */
+        bar.studio = true;
+        bar.onStudio();
+        if (auto *pk = std::getenv("HK_PICK")) {
+            auto a = juce::StringArray::fromTokens(pk, ",", "");
+            if (a.size() == 2) studio.pick(a[0].getIntValue(), a[1].getIntValue());
+        }
+    }
     const double W = hkui::Panel::W, H = hkui::Panel::H + hkui::Bar::H;
     /* as large as fits the screen at most */
     auto area = juce::Rectangle<int>(0, 0, 1920, 1080);
@@ -214,6 +230,8 @@ void HexenkesselEditor::resized()
     panel.setBounds(0, 0, hkui::Panel::W, hkui::Panel::H);
     if (zoom)
         zoom->resized();
+    studio.setBounds(0, 0, hkui::Panel::W, hkui::Panel::H);
+    studio.setTransform(juce::AffineTransform::scale((float)getWidth() / (float)hkui::Panel::W));
     if (!sized)
         return;
     proc.uiScale = s;
