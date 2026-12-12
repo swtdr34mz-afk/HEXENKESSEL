@@ -7,7 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- New STUDIO view (the STUDIO key in the top bar), the same as in HERZRASEN: all ten tracks as rows of steps with accents, ratchets, odds and micro timing, mute, solo and a meter per track, a track's length dragged at its end, the bank's patterns as tiles, a pads view, the swing [minor]
+
+## 0.7.0
+- New STUDIO view (the STUDIO key in the top bar), the same as in HERZRASEN: all ten tracks as rows of steps with accents, ratchets, odds and micro timing, mute, solo and a meter per track, a track's length dragged at its end, the bank's patterns as tiles, a pads view, the swing
 - Parameter locks: right-click a step to hold it, then every knob and switch of its voice (the strip, the rest under MORE) sets that step's own value - played by that hit only
 - A lock lane under the grid draws one knob over the steps like automation; paint it with the mouse, right button to erase
 - The held step's accent, ratchets, odds and micro timing as fields; COPY / PASTE / CLEAR for the pattern
