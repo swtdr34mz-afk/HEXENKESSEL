@@ -18,8 +18,24 @@ constexpr float ACC_Y = GRID_B + 4.0f, ACC_H = 28.0f;
 constexpr float LANE_Y = ACC_Y + ACC_H + 8.0f, LANE_H = 66.0f;
 constexpr float BOT_Y = LANE_Y + LANE_H + 12.0f;
 constexpr float RIGHT_Y = ACC_Y;
-const juce::Colour BG(0xff121318), LINE(0xff23252d), TXT(0xffe9eef0), DIMT(0xff7d8590), CY(0xff00d4ff), PU(0xffc04dff);
-const juce::Colour YEL(0xffffd84a);
+/* the colours: the STUDIO layout of HERZRASEN, in this machine's own colours */
+const juce::Colour BG(0xff0f131b);
+const juce::Colour LINE(0xff212937);
+const juce::Colour TXT(0xffeee6d4);
+const juce::Colour DIMT(0xff8a8f99);
+const juce::Colour CY(0xffe8b02a);
+const juce::Colour PU(0xffcf8a1c);
+const juce::Colour YEL(0xffff4a2a);
+const juce::Colour ROWSEL(0xff19202d);
+const juce::Colour ROWALT(0xff121823);
+const juce::Colour CELLB(0xff1b2230);
+const juce::Colour CELLA(0xff222a39);
+const juce::Colour OFF(0xff0b0e14);
+const juce::Colour TILECUR(0xff2a2a24);
+const juce::Colour HELD(0xff2b3242);
+const juce::Colour LANEBG(0xff171d29);
+const juce::Colour ACC(0xffeee6d4);   /* (an accented trig) */
+const juce::Colour PAD(0xff2a2008);
 const char *const FIELD[4] = {"ACCENT", "RATCHET", "ODDS", "MICRO"};
 
 juce::Rectangle<float> cellR(int t, int i) { return {GRID_X + (float)i * CELL + 2.0f, TOP + (float)t * ROW + 4.0f, CELL - 4.0f, ROW - 8.0f}; }
@@ -146,7 +162,7 @@ void Studio::paint(juce::Graphics &g)
     for (int i = 0; i < 16; ++i) {
         const int pi = bank * 16 + i;
         auto r = tileR(i);
-        g.setColour(pi == cur ? juce::Colour(0xff26303a) : LINE);
+        g.setColour(pi == cur ? TILECUR : LINE);
         g.fillRoundedRectangle(r, 3.0f);
         if (pi == cur) { g.setColour(CY); g.drawRoundedRectangle(r, 3.0f, 1.5f); }
         const auto &pv = preview[(size_t)i];
@@ -165,7 +181,7 @@ void Studio::paint(juce::Graphics &g)
     const bool playing = proc.internalPlaying() || proc.hostPlaying.load();
     for (int t = 0; t < NINST; ++t) {
         const float y = TOP + (float)t * ROW;
-        g.setColour(t == selT ? juce::Colour(0xff1b1e26) : (t & 1 ? juce::Colour(0xff15161c) : BG));
+        g.setColour(t == selT ? ROWSEL : (t & 1 ? ROWALT : BG));
         g.fillRect(0.0f, y, SW, ROW);
         g.setColour(t == selT ? CY : TXT);
         g.setFont(font(17.0f, true));
@@ -196,11 +212,11 @@ void Studio::paint(juce::Graphics &g)
                 auto r = cellR(t, i);
                 const bool in = s < ts.len;
                 const Step &st = p.s[t][s];
-                g.setColour(!in ? juce::Colour(0xff0e0f12) : (i / 4) & 1 ? juce::Colour(0xff1d1f27) : juce::Colour(0xff23262f));
+                g.setColour(!in ? OFF : (i / 4) & 1 ? CELLB : CELLA);
                 g.fillRoundedRectangle(r, 3.0f);
                 auto tr = r.translated(juce::jlimit(-CELL * 0.45f, CELL * 0.45f, (float)st.shift / 100.0f * CELL), 0.0f);   /* micro timing */
                 if (in && (st.f & S_ON)) {
-                    const auto c = (st.f & S_ACC) ? juce::Colour(0xffffffff) : PU;
+                    const auto c = (st.f & S_ACC) ? ACC : PU;
                     g.setColour(c.withAlpha(0.3f));
                     g.fillRoundedRectangle(tr, 3.0f);
                     g.setColour(c);
@@ -219,7 +235,7 @@ void Studio::paint(juce::Graphics &g)
                 }
                 if (in && st.locked()) { g.setColour(YEL); g.fillEllipse(tr.getRight() - 9.0f, tr.getY() + 3.0f, 5.0f, 5.0f); }
                 if (s == now) { g.setColour(CY); g.drawRoundedRectangle(r, 3.0f, 2.0f); }
-                if (t == lockT && s == lockS) { g.setColour(juce::Colours::white); g.drawRoundedRectangle(r.expanded(1.5f), 4.0f, 2.2f); }
+                if (t == lockT && s == lockS) { g.setColour(TXT); g.drawRoundedRectangle(r.expanded(1.5f), 4.0f, 2.2f); }
             }
             const float hx = lenX(ts.len, page);   /* the track's end: a handle */
             if (hx >= GRID_X && hx <= GRID_X + 16 * CELL) { g.setColour(CY.withAlpha(0.8f)); g.fillRoundedRectangle(hx - 2.0f, y + 6.0f, 4.0f, ROW - 12.0f, 2.0f); }
@@ -230,7 +246,7 @@ void Studio::paint(juce::Graphics &g)
             const bool held = t == lockT && lockS >= 0;
             const bool locked = held && p.s[t][lockS].lk[k] != 0;
             const float v = knobValue(t, k);
-            g.setColour(held ? juce::Colour(0xff2c2f3a) : LINE);
+            g.setColour(held ? HELD : LINE);
             g.fillRoundedRectangle(r, 3.0f);
             g.setColour(locked ? YEL.withAlpha(0.6f) : CY.withAlpha(0.5f));
             g.fillRoundedRectangle(r.withWidth(r.getWidth() * v), 3.0f);
@@ -245,7 +261,7 @@ void Studio::paint(juce::Graphics &g)
         for (int t = 0; t < NINST; ++t) {
             auto r = padR(t);
             const bool hit = proc.meter[t].load() > 0.25f;
-            g.setColour(juce::Colour(0xff0a2a33).interpolatedWith(CY, hit ? 0.8f : 0.25f));
+            g.setColour(PAD.interpolatedWith(CY, hit ? 0.8f : 0.25f));
             g.fillRoundedRectangle(r, 8.0f);
             g.setColour(CY.withAlpha(0.6f));
             g.drawRoundedRectangle(r, 8.0f, 1.5f);
@@ -263,9 +279,9 @@ void Studio::paint(juce::Graphics &g)
         for (int i = 0; i < 16; ++i) {
             const int s = page * 16 + i;
             auto r = accR(i);
-            g.setColour(s < p.master ? juce::Colour(0xff1a1c23) : juce::Colour(0xff0e0f12));
+            g.setColour(s < p.master ? LANEBG : OFF);
             g.fillRoundedRectangle(r, 3.0f);
-            if (p.gacc[s]) { g.setColour(juce::Colours::white); g.fillRoundedRectangle(r.reduced(2.0f), 2.0f); }
+            if (p.gacc[s]) { g.setColour(ACC); g.fillRoundedRectangle(r.reduced(2.0f), 2.0f); }
         }
     }
     {   /* the lock lane */
@@ -280,7 +296,7 @@ void Studio::paint(juce::Graphics &g)
         for (int i = 0; i < 16; ++i) {
             const int s = page * 16 + i;
             auto r = laneCell(i);
-            g.setColour(s < p.t[selT].len ? juce::Colour(0xff1a1c23) : juce::Colour(0xff0e0f12));
+            g.setColour(s < p.t[selT].len ? LANEBG : OFF);
             g.fillRect(r);
             if (p.s[selT][s].lk[lk]) {
                 g.setColour(YEL);
@@ -339,7 +355,7 @@ void Studio::paint(juce::Graphics &g)
             auto r = moreR(k - NSTRIP);
             const bool held = t == lockT && lockS >= 0, locked = held && p.s[t][lockS].lk[k] != 0;
             const float v = knobValue(t, k);
-            g.setColour(held ? juce::Colour(0xff2c2f3a) : LINE);
+            g.setColour(held ? HELD : LINE);
             g.fillRoundedRectangle(r, 3.0f);
             g.setColour(locked ? YEL.withAlpha(0.6f) : CY.withAlpha(0.5f));
             g.fillRoundedRectangle(r.withWidth(r.getWidth() * v), 3.0f);
