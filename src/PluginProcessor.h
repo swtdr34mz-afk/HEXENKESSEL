@@ -59,6 +59,7 @@ public:
     /* the panel's state (kept while it is closed) */
     std::atomic<int> selInst{hk::I_BD1}, bar{0}, bank{0};
     std::atomic<float> uiScale{0.75f};
+    std::atomic<bool> seqOpen{false};              /* the SEQ view open (kept with the song) */
     std::atomic<bool> uiScaleSet{false};
     /* the sequencer's live controls from the panel */
     std::atomic<bool> recording{false}, unquantized{false}, followHost{true}, songMode{false}, songStop{false};
