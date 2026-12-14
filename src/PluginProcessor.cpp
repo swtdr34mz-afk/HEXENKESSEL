@@ -646,6 +646,7 @@ void HexenkesselProcessor::getStateInformation(juce::MemoryBlock &destData)
     xml->setAttribute("midimap", gmMap.load() ? "GM" : "OLD");
     xml->setAttribute("mode", dawMode.load() ? "DAW" : "DAWLESS");
     xml->setAttribute("uiScale", (double)uiScale.load());
+    xml->setAttribute("seq", seqOpen.load() ? 1 : 0);
     xml->setAttribute("uiScaleSet", uiScaleSet.load());
     {                                            /* SWTD Link: D4WN reads the voices and their knobs from here */
         static const char *const words[] = {"bd1","bd2","ma mach","sd","cp","rs","ch hh","oh hh","cr cy","rd cy"};
@@ -658,6 +659,7 @@ void HexenkesselProcessor::getStateInformation(juce::MemoryBlock &destData)
             vs.push_back(v);
         }
         swtd::link::write(*xml, vs, "mode", "DAW");
+        swtd::link::seqView(*xml, "seq", "1");
         
     }
     copyXmlToBinary(*xml, destData);
@@ -707,6 +709,7 @@ void HexenkesselProcessor::setStateInformation(const void *data, int sizeInBytes
     xml->removeAttribute("songStop");
     if (xml->hasAttribute("uiScale")) {
         uiScale = (float)xml->getDoubleAttribute("uiScale", 0.75);
+        seqOpen = xml->getBoolAttribute("seq", false);
         uiScaleSet = xml->getBoolAttribute("uiScaleSet", false);
     }
     xml->removeAttribute("uiScale");
