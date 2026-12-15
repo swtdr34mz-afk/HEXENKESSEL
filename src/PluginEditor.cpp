@@ -205,7 +205,7 @@ HexenkesselEditor::HexenkesselEditor(HexenkesselProcessor &p) : AudioProcessorEd
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
     help.withManual(kManual, juce::String::fromUTF8("HEXENKESSEL"));
     addAndMakeVisible(help);
-    help.place(0.51f, 0.032f, 0.016f);
+    help.place(0.498f, 0.032f, 0.016f);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
@@ -223,7 +223,7 @@ HexenkesselEditor::~HexenkesselEditor()
 
 void HexenkesselEditor::resized()
 {
-    help.place(0.51f, 0.032f, 0.016f);
+    help.place(0.498f, 0.032f, 0.016f);
     float s = (float)getWidth() / (float)hkui::Panel::W;
     int barH = (int)std::lround(hkui::Bar::H * s);
     bar.setTransform(juce::AffineTransform::scale(s));
