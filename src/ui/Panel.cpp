@@ -686,6 +686,8 @@ struct Panel::Encoder : juce::Component
         float m = shadowMargin(d);
         g.drawImage(cache, juce::Rectangle<float>(0, 0, d + 2 * m, d + 2 * m).withCentre(getLocalBounds().toFloat().getCentre()));
     }
+    /* only the wheel takes the mouse, not its shadow margin (it covered the buttons around it) */
+    bool hitTest(int x, int y) override { return getLocalBounds().toFloat().getCentre().getDistanceFrom({(float)x, (float)y}) < d * 0.6f; }
     void turn(int s)
     {
         turns += (float)s;
