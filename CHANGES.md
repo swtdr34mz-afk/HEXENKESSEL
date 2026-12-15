@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.7.7
 - Fix: the DATA encoder takes clicks only on the wheel itself, no more on the buttons next to it. <!-- no-announce -->
 
 ## 0.7.6
