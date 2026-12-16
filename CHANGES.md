@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Look: the Ko-fi cup has a rim now. <!-- no-announce -->
 
 ## 0.7.7
 - Fix: the DATA encoder takes clicks only on the wheel itself, no more on the buttons next to it. <!-- no-announce -->
