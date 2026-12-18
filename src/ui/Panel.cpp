@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (HEXENKESSEL) */
 #include "Panel.h"
+#include "../SwtdGesture.h"
 #include "Render.h"
 #include "BinaryData.h"
 #include <cmath>
@@ -300,7 +301,7 @@ struct Panel::Knob : juce::Component
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
         float stepSize = steps > 1 ? 1.0f / (float)(steps - 1) : 0.05f;
-        float v = juce::jlimit(0.0f, 1.0f, value + (w.deltaY > 0 ? stepSize : -stepSize) * (steps > 1 ? 1.0f : std::fabs(w.deltaY) * 4.0f));
+        float v = juce::jlimit(0.0f, 1.0f, value + ((swtd::wheelSteps(this, w) * stepSize)) * (steps > 1 ? 1.0f : std::fabs(w.deltaY) * 4.0f));
         att->setValueAsCompleteGesture(param->convertFrom0to1(v));
     }
 };
@@ -711,7 +712,7 @@ struct Panel::Encoder : juce::Component
         while (dy - acc <= -px)
             acc -= px, turn(-1);
     }
-    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override { turn(w.deltaY > 0 ? 1 : -1); }
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override { turn(swtd::wheelSteps(this, w)); }
 };
 
 /* ==================================================================================== the names === */
@@ -813,9 +814,9 @@ int Panel::shownPattern() const { return stepOf(P_PATTERN, proc.param(P_PATTERN)
 void Panel::setPatternParam(int n)
 {
     auto *p = proc.param(P_PATTERN);
-    p->beginChangeGesture();
+    swtd::gestureBegin(p);
     p->setValueNotifyingHost(valueOf(P_PATTERN, juce::jlimit(0, NPATTERN - 1, n)));
-    p->endChangeGesture();
+    swtd::gestureEnd(p);
 }
 
 void Panel::editPattern(const std::function<void(Pattern &)> &f)
@@ -847,9 +848,9 @@ void Panel::tapTempo()
         double bpm = 60000.0 * (double)(taps.size() - 1) / (taps.back() - taps.front());
         bpm = juce::jlimit(30.0, 300.0, bpm);
         auto *t = proc.param(P_TEMPO);
-        t->beginChangeGesture();
+        swtd::gestureBegin(t);
         t->setValueNotifyingHost(bpmToValue((float)bpm));
-        t->endChangeGesture();
+        swtd::gestureEnd(t);
         say(juce::String((int)std::lround(bpm)));
     }
 }
@@ -901,9 +902,9 @@ void Panel::dataTurn(int d)
     /* the tempo: a BPM a step (SHIFT: a tenth) */
     auto *t = proc.param(P_TEMPO);
     float bpm = bpmOf(t->getValue()) + (float)d * (shift ? 0.1f : 1.0f);
-    t->beginChangeGesture();
+    swtd::gestureBegin(t);
     t->setValueNotifyingHost(bpmToValue(juce::jlimit(30.0f, 300.0f, bpm)));
-    t->endChangeGesture();
+    swtd::gestureEnd(t);
     say(juce::String((int)std::lround(bpmOf(t->getValue()))), 600);
 }
 
