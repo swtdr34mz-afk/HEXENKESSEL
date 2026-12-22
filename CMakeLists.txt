@@ -70,7 +70,8 @@ juce_add_plugin(Hexenkessel
 
 juce_add_binary_data(HexenkesselData SOURCES
     fonts/FiraSans-SemiBold.ttf
-    fonts/FiraSans-Bold.ttf)
+    fonts/FiraSans-Bold.ttf
+    common/toggle/toggle-chrome.png)
 
 set(HEXENKESSEL_SOURCES
     src/PluginProcessor.cpp
