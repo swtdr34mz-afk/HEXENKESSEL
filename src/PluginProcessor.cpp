@@ -480,10 +480,10 @@ void HexenkesselProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::
     bool hostTells = false;
     if (auto *ph = getPlayHead())
         if (auto pos = ph->getPosition()) {
-            if (auto b = pos->getBpm())
-                if (wrapperType != wrapperType_Standalone)
-                    bpm = *b;
             hostPlay = pos->getIsPlaying();
+            if (auto b = pos->getBpm())   /* playing with the host: always its tempo; else ours, once it was tapped or turned */
+                if (wrapperType != wrapperType_Standalone && ((hostPlay && followHost.load()) || !ownTempo.load()))
+                    bpm = *b;
             if (auto q = pos->getPpqPosition())
                 hostPpq = *q, hostTells = true;
         }
@@ -660,6 +660,7 @@ void HexenkesselProcessor::getStateInformation(juce::MemoryBlock &destData)
         sg.add(juce::String(p.pattern) + "x" + juce::String(p.repeats));
     xml->setAttribute("song", sg.joinIntoString(","));
     xml->setAttribute("songStop", songStop.load());
+    xml->setAttribute("ownTempo", ownTempo.load());
     xml->setAttribute("kit", currentKit.load());
     xml->setAttribute("outs", splitOuts.load() ? "SPLIT" : "MIX");
     xml->setAttribute("midimap", gmMap.load() ? "GM" : "OLD");
@@ -724,6 +725,8 @@ void HexenkesselProcessor::setStateInformation(const void *data, int sizeInBytes
                                 juce::jlimit(1, 9, s.fromFirstOccurrenceOf("x", false, false).getIntValue())});
     }
     songStop = xml->getBoolAttribute("songStop", false);
+    ownTempo = xml->getBoolAttribute("ownTempo", false);
+    xml->removeAttribute("ownTempo");
     xml->removeAttribute("song");
     xml->removeAttribute("songStop");
     if (xml->hasAttribute("uiScale")) {

@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fix: TAP and the tempo work while your DAW is stopped (or HOST is off); while it plays, the DAW's tempo counts. <!-- no-announce -->
+- Fix: tempo and swing in SEQ and the DATA wheel answer the right click with the DAW's menu (MIDI learn, automation), and write one clean automation move. <!-- no-announce -->
 
 ## 1.6
 - Fix: with a DAW's clock every step now plays exactly once - at some buffer sizes and tempos steps came twice or not at all, also when the DAW loops. <!-- no-announce -->
