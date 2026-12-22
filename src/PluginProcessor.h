@@ -5,6 +5,7 @@
  * too. MIDI in: each voice's note plays it (36..45; velocity 100 and up: accented). The sequencer runs on the host's
  * transport; with the host stopped (and in the standalone app) on its own clock, started and stopped from the panel. */
 #pragma once
+#include "HostClock.h"
 #include <memory>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
@@ -110,6 +111,8 @@ public:
      * phone on the Wi-Fi */
     swtd::remote::Remote remote{"HEXENKESSEL", juce::Colour(0xfff2b51c), this};
 
+    uint32_t firedNum(int i) const { return engine->fired[i].load(); }   /* (the clock's test) */
+
 private:
     void setupRemote();
     std::unique_ptr<hk::Engine> engine;
@@ -119,6 +122,8 @@ private:
     juce::RangedAudioParameter *params[hk::NPARAM] = {};
     std::atomic<bool> internalPlay{false};
     double internalPpq = 0.0;
+    double late = std::nan("");                  /* the panel was writing a pattern: the steps from here are still due */
+    HostClock clock;                             /* (the DAW's, without its rounding) */
     bool engineWasInternal = false;
     std::vector<hk::Pattern> saved = std::vector<hk::Pattern>((size_t)hk::NPATTERN);
     std::vector<Part> song;

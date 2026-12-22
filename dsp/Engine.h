@@ -6,6 +6,7 @@
  * master length); the song plays its parts, each as many times as it says. */
 #pragma once
 #include <atomic>
+#include <cmath>
 #include <vector>
 #include "Voices.h"
 #include "Pattern.h"
@@ -30,6 +31,7 @@ struct Transport {
     bool playing = false;
     double ppq = 0.0;       /* the position, in quarter notes, at the block's first sample */
     double bpm = 120.0;
+    double end = std::nan("");   /* where the block ends (NaN: from the tempo): the next one starts exactly there */
 };
 
 class Engine
@@ -43,6 +45,8 @@ public:
 
     /* a voice played now (MIDI, a key) */
     void play(int inst, Hit h);
+    /* the DAW went back a loop of so many beats (0: it jumped elsewhere): the song and a pattern change go on */
+    void rebase(double beats);
     /* render n samples (stereo, or mono into L) with the clock at t */
     void process(float *L, float *R, int n, const Transport &t);
     /* OUTS: a drum's own output (mono, after VOLUME), or null; sepOnly: those drums leave the main mix (SPLIT);
@@ -58,6 +62,7 @@ public:
     std::atomic<float> meter[NINST];
     std::atomic<float> reduction{0.0f};         /* the compressor's gain reduction, dB */
     std::atomic<bool> songEnded{false};
+    std::atomic<uint32_t> fired[NINST] = {};   /* the sequencer's hits on each instrument so far (for the clock's test) */
     int activePattern() const { return active; }
     int songPart() const { return songPos; }
     Live live;
@@ -125,9 +130,15 @@ private:
     double lastSwitch = -1.0, posNow = 0.0, rollCtr = 0.0;
     uint32_t lastRoll = 0;
     int songPos = 0, songCount = 0;
+    bool lapped = false;    /* (the DAW went round a loop: beat 0 can be a pattern's end) */
 
-    void collect(const Pattern &pat, long long sFrom, long long sTo, double ppq0, double spb);
-    void sequence(long long sFrom, long long sTo, double ppq0, double spb);
+    /* the block: its first beat, beats a sample, samples; shift: the real clock minus the pattern's (the looper) */
+    struct Span {
+        double ppq0, spb, shift;
+        int n;
+    };
+    void collect(const Pattern &pat, double from, double to, const Span &b);
+    void sequence(double from, double to, const Span &b);
     void renderOne(float &l, float &r);
 };
 

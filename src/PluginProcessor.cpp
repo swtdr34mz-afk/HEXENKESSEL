@@ -477,6 +477,7 @@ void HexenkesselProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::
     double bpm = bpmOf(params[P_TEMPO]->getValue());
     bool hostPlay = false;
     double hostPpq = 0.0;
+    bool hostTells = false;
     if (auto *ph = getPlayHead())
         if (auto pos = ph->getPosition()) {
             if (auto b = pos->getBpm())
@@ -484,7 +485,7 @@ void HexenkesselProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::
                     bpm = *b;
             hostPlay = pos->getIsPlaying();
             if (auto q = pos->getPpqPosition())
-                hostPpq = *q;
+                hostPpq = *q, hostTells = true;
         }
     if (wrapperType == wrapperType_Standalone || !followHost.load())
         hostPlay = false;
@@ -492,16 +493,24 @@ void HexenkesselProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::
         hostPlay = false;
         internalPlay.store(false);
     }
+    const double len = juce::jmax(0.0, bpm) / 60.0 / getSampleRate() * n;   /* this block, in beats */
     if (hostPlay) {
         t.playing = true;
-        t.ppq = hostPpq;
+        clock.block(hostTells, hostPpq, len, n / (0.05 * getSampleRate()));
+        if (clock.jumped)
+            e.rebase(clock.lap);
+        t.ppq = clock.from;
+        t.end = clock.to;
         internalPlay.store(false);
     } else if (internalPlay.load()) {
         if (!engineWasInternal)
             internalPpq = 0.0;
         t.playing = true;
         t.ppq = internalPpq;
+        t.end = internalPpq + len;
     }
+    if (!hostPlay)
+        clock.stop();
     engineWasInternal = !hostPlay && internalPlay.load();
     t.bpm = bpm;
     lastBpm.store(bpm);
@@ -548,14 +557,22 @@ void HexenkesselProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::
     }
     e.sepOnly = splitOuts.load();
     e.sepAt = 0;
-    const double spb = t.bpm / 60.0 / getSampleRate();
+    double spb = n > 0 && t.playing ? (t.end - t.ppq) / n : 0.0;
+    auto beatAt = [&](int i) { return i >= n ? t.end : t.ppq + i * spb; };      /* (every seam has one value) */
     const juce::SpinLock::ScopedTryLockType lock(patLock);
     if (!lock.isLocked()) {
-        /* the panel is writing a pattern this instant: this block plays nothing new from the sequencer */
-        Transport idle;
+        /* the panel is writing a pattern this instant: its steps come with the next block (none is
+           lost, and a song stays where it is) */
+        Transport idle = t;
+        idle.end = t.ppq;
+        if (std::isnan(late) && t.playing)
+            late = t.ppq;
         e.sepAt = 0;
         e.process(L, R, n, idle);
     } else {
+        if (t.playing && !clock.jumped && t.ppq >= late && t.ppq - late < 0.5 && n > 0)   /* (what the last block left) */
+            t.ppq = late, spb = (t.end - t.ppq) / n;
+        late = std::nan("");
         blockPpq = t.ppq;
         {
             int a, cnt, b, m2;
@@ -579,17 +596,19 @@ void HexenkesselProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::
             int pos = juce::jlimit(0, n, meta.samplePosition);
             if (pos > at) {
                 Transport seg = t;
-                seg.ppq = t.ppq + at * spb;
+                seg.ppq = beatAt(at);
+                seg.end = beatAt(pos);
                 e.sepAt = at;
                 e.process(L + at, R ? R + at : nullptr, pos - at, seg);
                 at = pos;
             }
-            blockPpq = t.ppq + at * spb;
+            blockPpq = beatAt(at);
             handleMidi(meta.getMessage());
         }
         if (at < n) {
             Transport seg = t;
-            seg.ppq = t.ppq + at * spb;
+            seg.ppq = beatAt(at);
+            seg.end = beatAt(n);
             e.sepAt = at;
             e.process(L + at, R ? R + at : nullptr, n - at, seg);
         }
@@ -602,7 +621,7 @@ void HexenkesselProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::
                 o.copyFrom(c, 0, o, 0, 0, n);
         }
     if (t.playing && !hostPlay)
-        internalPpq += n * spb;
+        internalPpq = t.end;
     /* the song's end with STOP: the panel's own clock stops */
     if (e.songEnded.exchange(false) && !hostPlay)
         internalPlay.store(false);
