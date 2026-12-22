@@ -11,6 +11,7 @@
  *  - on top: the bank's patterns as tiles with their trigs in small, the pads view for finger drumming, the swing
  *  - the held step's fields (accent, ratchets, odds, micro timing) and the pattern's COPY / PASTE / CLEAR. */
 #pragma once
+#include "../Grip.h"
 #include "../PluginProcessor.h"
 
 namespace hkui
@@ -51,6 +52,7 @@ private:
     juce::Point<float> sheet(juce::Point<float> p) const { return p / scale(); }
     float scale() const { return (float)getWidth() / SW; }
     Where drag;
+    Grip grip;                       /* the tempo while the mouse holds it */
     juce::Point<float> downPos;
     float dragStart = 0.0f, dragVal = 0.0f;
     int paintLast = -1;   /* step painting: the last step set, -1 = no paint */

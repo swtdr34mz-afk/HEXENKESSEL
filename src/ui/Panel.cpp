@@ -696,8 +696,10 @@ struct Panel::Encoder : juce::Component
         if (onTurn)
             onTurn(s);
     }
+    std::function<void()> onMenu;   /* a right click: the host's menu */
     void mouseDown(const juce::MouseEvent &e) override
     {
+        if (e.mods.isPopupMenu() && onMenu) onMenu();
         dragY = e.getScreenY();
         acc = 0;
     }
@@ -848,6 +850,7 @@ void Panel::tapTempo()
         double bpm = 60000.0 * (double)(taps.size() - 1) / (taps.back() - taps.front());
         bpm = juce::jlimit(30.0, 300.0, bpm);
         auto *t = proc.param(P_TEMPO);
+        proc.ownTempo.store(true);
         swtd::gestureBegin(t);
         t->setValueNotifyingHost(bpmToValue((float)bpm));
         swtd::gestureEnd(t);
@@ -901,10 +904,10 @@ void Panel::dataTurn(int d)
     }
     /* the tempo: a BPM a step (SHIFT: a tenth) */
     auto *t = proc.param(P_TEMPO);
+    proc.ownTempo.store(true);
     float bpm = bpmOf(t->getValue()) + (float)d * (shift ? 0.1f : 1.0f);
-    swtd::gestureBegin(t);
+    swtd::gestureTouch(this, t);   /* (one automation move per turn, not one per step) */
     t->setValueNotifyingHost(bpmToValue(juce::jlimit(30.0f, 300.0f, bpm)));
-    swtd::gestureEnd(t);
     say(juce::String((int)std::lround(bpmOf(t->getValue()))), 600);
 }
 
@@ -1264,6 +1267,11 @@ void Panel::build()
     display = add<Display>();
     data = add<Encoder>(482.0f, MID + 2.0f);
     data->onTurn = [this](int d) { dataTurn(d); };
+    data->onMenu = [this] {   /* (DATA is the tempo) */
+        if (auto *ed = findParentComponentOfClass<juce::AudioProcessorEditor>())
+            if (auto *ctx = ed->getHostContext())
+                if (auto menu = ctx->getContextMenuForParameter(proc.param(P_TEMPO))) menu->showNativeMenu(ed->getMouseXYRelative());
+    };
 
     /* the transport keys, the 16 step keys (black and grey in fours) */
     playKey = add<Key>(97.0f, KEYS_Y, 44.0f, 44.0f, false, 501u);

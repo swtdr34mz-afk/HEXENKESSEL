@@ -67,6 +67,7 @@ public:
     std::atomic<bool> seqOpen{false};              /* the SEQ view open (kept with the song) */
     std::atomic<bool> uiScaleSet{false};
     /* the sequencer's live controls from the panel */
+    std::atomic<bool> ownTempo{false};   /* TAP or the tempo was used: its own while the DAW stands still */
     std::atomic<bool> recording{false}, unquantized{false}, followHost{true}, songMode{false}, songStop{false};
     /* the drum update: OUTS (MIX: every drum in the main mix, the own outputs silent; SPLIT: a drum with its own
        output only there), the MIDI map (GM, or the old 36..45), DAWLESS (the sequencer plays) or DAW (the sequencer
