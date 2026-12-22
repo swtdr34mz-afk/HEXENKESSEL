@@ -316,10 +316,9 @@ struct Panel::Switch : juce::Component
     std::unique_ptr<juce::ParameterAttachment> att;
     int n, pos = 0;
     uint32_t seed;
-    static constexpr float SIZE = 1.2f;            /* (the traced switch drawn a fifth larger than modelled) */
     Switch(juce::RangedAudioParameter *p, int positions, float cx, float cy, uint32_t sd) : param(p), n(positions), seed(sd)
     {
-        setBounds(juce::Rectangle<float>(cx - 24.0f, cy - 32.0f, 48.0f, 64.0f).getSmallestIntegerContainer());
+        setBounds(juce::Rectangle<float>(cx - 26.0f, cy - 32.0f, 52.0f, 64.0f).getSmallestIntegerContainer());
         att = std::make_unique<juce::ParameterAttachment>(*param, [this](float v) {
             pos = juce::jlimit(0, n - 1, (int)std::lround(param->convertTo0to1(v) * (float)(n - 1)));
             repaint();
@@ -328,26 +327,11 @@ struct Panel::Switch : juce::Component
     }
     void paint(juce::Graphics &g) override
     {
-        /* the traced switch (Render.h): made once per position, variant and size, shared by all switches */
-        const float want = dfui::bucket(juce::jmin(7.2f, physScale(g) * SIZE));
-        if (shownScale <= 0.0f || !dfui::inMotion())
-            shownScale = want;
-        const int variant = (int)(seed % 3u);
-        auto &img = picture(shownScale, pos, n, variant);
-        auto c = getLocalBounds().toFloat().getCentre();
-        g.drawImage(img, juce::Rectangle<float>(40.0f * SIZE, 54.0f * SIZE).withCentre(c.translated(0.0f, 5.0f * SIZE)));
+        shared->toggles.load(BinaryData::togglechrome_png, BinaryData::togglechrome_pngSize);
+        shared->toggles.draw(g, getLocalBounds().toFloat().getCentre(), 1.0f, swtd::ToggleSheet::way(pos, n, true), (int)(seed % 4u));
     }
-    float shownScale = 0.0f;
+    bool hitTest(int x, int) override { return x >= 2 && x < getWidth() - 2; }     /* (its shadow is no switch) */
     juce::SharedResourcePointer<Shared> shared;
-    const juce::Image &picture(float sc, int position, int positions, int variant)
-    {
-        auto &cache = shared->toggles;
-        auto key = std::make_tuple((int)std::lround(sc * 20.0f), position, positions, variant);
-        auto it = cache.find(key);
-        if (it == cache.end())
-            it = cache.emplace(key, dfui::renderToggle(sc, position, positions, variant, juce::Colour(0xffcf9a22))).first;
-        return it->second;
-    }
     void mouseDown(const juce::MouseEvent &e) override
     {
         if (e.mods.isPopupMenu()) {
@@ -1531,7 +1515,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
             ringAt(b.getCentre(), k->d * 0.5f, 0.32f);
         }
         for (auto *sw : switches)
-            ringAt(sw->getBounds().toFloat().getCentre(), 7.6f * Switch::SIZE, 0.16f);
+            ringAt(sw->getBounds().toFloat().getCentre(), 9.1f, 0.16f);
         auto seam = [&](juce::Rectangle<float> r, float strength) {
             for (int i = 0; i < 3; ++i) {
                 g.setColour(juce::Colour::fromFloatRGBA(0.16f, 0.1f, 0.03f, strength / (float)(i + 1)));
