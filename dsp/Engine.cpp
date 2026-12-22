@@ -212,12 +212,27 @@ void Engine::play(int inst, Hit h)
     lockOff(par, inst, keep);
 }
 
-/* The events of [sFrom, sTo) (samples of this block; ppq0 the clock at sample 0) from a pattern. The master cycle:
+/* The events of [from, to) (in beats) from a pattern. The master cycle:
  * every track starts again at each multiple of the master length; inside it, track t's j-th step lasts a sixteenth
  * divided by its scale's speed, and plays the step its direction gives. */
-void Engine::collect(const Pattern &pat, long long sFrom, long long sTo, double ppq0, double spb)
+/* (an event belongs to the stretch [from, to) it lies in; a block starts exactly where the last one ended: none twice,
+ * none lost at a block's edge) */
+static constexpr double EDGE = 1.0e-9;     /* (beats: rounding at an edge) */
+static bool lies(double tt, double from, double to) { return tt + EDGE >= from && tt + EDGE < to; }
+static int sampleOf(double beat, double ppq0, double spb, int n)
 {
-    const double from = ppq0 + (double)sFrom * spb, to = ppq0 + (double)sTo * spb;
+    return std::max(0, std::min(n - 1, (int)std::ceil((beat - ppq0) / spb - 1e-6)));
+}
+void Engine::rebase(double beats)
+{
+    if (beats > 0.0) {
+        lastSwitch -= beats;
+        lapped = true;
+    } else
+        lastSwitch = -1.0e9;
+}
+void Engine::collect(const Pattern &pat, double from, double to, const Span &b0)
+{
     const double Mb = std::max(1, (int)pat.master) * SIXTEENTH;
     const float gSwing = swingOf(par[P_SWING]);
     long long c0 = (long long)std::floor(from / Mb) - 1, c1 = (long long)std::floor(to / Mb) + 1;
@@ -258,9 +273,9 @@ void Engine::collect(const Pattern &pat, long long sFrom, long long sTo, double 
                 int r = hkClamp((int)st.rep, 1, 8);
                 for (int k = 0; k < r; ++k) {
                     double tt = base + (double)k * d / (double)r;
-                    long long at = (long long)std::ceil((tt - ppq0) / spb - 1e-6);
-                    if (at < sFrom || at >= sTo || nev >= MAXEV)
+                    if (!lies(tt, from, to) || nev >= MAXEV)
                         continue;
+                    const int at = sampleOf(tt + b0.shift, b0.ppq0, b0.spb, b0.n);
                     Ev &e = ev[nev++];
                     e.at = (int)at;
                     e.inst = (uint8_t)tr;
@@ -275,18 +290,17 @@ void Engine::collect(const Pattern &pat, long long sFrom, long long sTo, double 
 }
 
 /* a stretch of the block: the pattern playing, and at its master end the next one (the one chosen, the song's next) */
-void Engine::sequence(long long sFrom, long long sTo, double ppq0, double spb)
+void Engine::sequence(double from, double to, const Span &b)
 {
     const Pattern &cur = patterns[active];
-    const double mb = std::max(1, (int)cur.master) * SIXTEENTH, from = ppq0 + (double)sFrom * spb;
-    const double B = std::ceil(from / mb - 1e-9) * mb;
-    const long long sB = (long long)std::ceil((B - ppq0) / spb - 1e-6);
+    const double mb = std::max(1, (int)cur.master) * SIXTEENTH;
+    const double B = std::ceil((from - EDGE) / mb) * mb;      /* the pattern's next end */
     const bool song = live.songOn && live.songLen > 0;
     int want = song ? -1 : stepOf(P_PATTERN, par[P_PATTERN]);
-    bool boundary = sB >= sFrom && sB < sTo && std::fabs(B - lastSwitch) > 1e-9 && B > 0.0;
+    bool boundary = lies(B, from, to) && std::fabs(B - lastSwitch) > 1e-6 && (B > 0.0 || lapped);
     if (boundary && song) {
         lastSwitch = B;
-        collect(cur, sFrom, sB, ppq0, spb);
+        collect(cur, from, B, b);
         if (++songCount >= hkClamp(live.songRep[songPos], 1, 9)) {
             songCount = 0;
             if (songPos + 1 >= live.songLen && live.songStop)
@@ -294,16 +308,16 @@ void Engine::sequence(long long sFrom, long long sTo, double ppq0, double spb)
             songPos = (songPos + 1) % live.songLen;
             active = hkClamp(live.songPat[songPos], 0, NPATTERN - 1);
         }
-        collect(patterns[active], sB, sTo, ppq0, spb);
+        collect(patterns[active], B, to, b);
     } else if (boundary && want != active) {
         lastSwitch = B;
-        collect(cur, sFrom, sB, ppq0, spb);
+        collect(cur, from, B, b);
         active = want;
-        collect(patterns[active], sB, sTo, ppq0, spb);
+        collect(patterns[active], B, to, b);
     } else {
         if (boundary)
             lastSwitch = B;
-        collect(cur, sFrom, sTo, ppq0, spb);
+        collect(cur, from, to, b);
     }
 }
 
@@ -435,26 +449,27 @@ void Engine::process(float *L, float *R, int n, const Transport &t)
     nev = 0;
     running = t.playing && t.bpm > 1.0;
     if (running) {
-        const double spb = t.bpm / 60.0 / sr;      /* quarter notes per sample */
-        const double ppq0 = t.ppq;
+        const double ppq0 = t.ppq, end = std::isnan(t.end) ? ppq0 + t.bpm / 60.0 / sr * n : t.end;
+        const double spb = std::max(1.0e-12, (end - ppq0) / std::max(1, n));      /* quarter notes per sample */
         const bool song = live.songOn && live.songLen > 0;
         if (!wasPlaying) {
             /* the start: the chosen pattern (the song's first part), at once */
             songPos = 0;
             songCount = 0;
+            lapped = false;
             songEnded.store(false);
             active = song ? hkClamp(live.songPat[0], 0, NPATTERN - 1) : stepOf(P_PATTERN, par[P_PATTERN]);
             lastSwitch = std::floor(ppq0 / SIXTEENTH + 1e-9) * SIXTEENTH;
         }
-        sequence(0, n, ppq0, spb);
+        sequence(ppq0, end, {ppq0, spb, 0.0, n});
         /* ROLL: the rolled voices on its grid */
         if (live.roll) {
             const double rb = live.rollBeats;
-            long long q0 = (long long)std::floor(ppq0 / rb) - 1, q1 = (long long)std::floor((ppq0 + spb * n) / rb) + 1;
+            long long q0 = (long long)std::floor(ppq0 / rb) - 1, q1 = (long long)std::floor(end / rb) + 1;
             for (long long q = q0; q <= q1; ++q) {
-                long long at = (long long)std::ceil(((double)q * rb - ppq0) / spb - 1e-6);
-                if (at < 0 || at >= n)
+                if (!lies((double)q * rb, ppq0, end))
                     continue;
+                const int at = sampleOf((double)q * rb, ppq0, spb, n);
                 for (int i = 0; i < NINST && nev < MAXEV; ++i)
                     if ((live.roll >> i) & 1u) {
                         Ev &e1 = ev[nev++];
@@ -519,6 +534,7 @@ void Engine::process(float *L, float *R, int n, const Transport &t)
     for (int s = 0; s < n; ++s) {
         while (e < nev && ev[e].at <= s) {
             play(ev[e].inst, ev[e].h);
+            fired[ev[e].inst].fetch_add(1);
             if (log)
                 log->push_back({logPos + s, ev[e].inst, ev[e].h});
             ++e;
