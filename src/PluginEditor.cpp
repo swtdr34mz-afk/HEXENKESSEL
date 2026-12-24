@@ -8,12 +8,12 @@ namespace hkui
 {
 namespace
 {
-const juce::Colour YELLOW(0xffc8901a), AMBER(0xffffa11c);
+const juce::Colour AMBER(0xffffa11c);
 }
 
 juce::Rectangle<float> Bar::box(int b) const
 {
-    static const float X[NB][2] = {{14, 40}, {60, 40}, {110, 430}, {552, 90}, {1286, 46}, {1340, 46}, {742, 64}, {810, 60}, {874, 62}, {1194, 84}};
+    static const float X[NB][2] = {{14, 40}, {60, 40}, {110, 300}, {420, 80}, {1286, 46}, {1340, 46}, {742, 64}, {810, 60}, {874, 62}, {1194, 84}, {512, 74}, {592, 74}};
     return {X[b][0], 7.0f, X[b][1], (float)H - 14.0f};
 }
 
@@ -21,7 +21,8 @@ void Bar::timerCallback()
 {
     int n = proc.getCurrentProgram();
     auto t = juce::String(n + 1).paddedLeft('0', 2) + "  " + proc.getProgramName(n) + (proc.kitEdited() ? "  *" : "");
-    if (t != shown) {
+    if (t != shown || seenVersion != proc.history.version) {
+        seenVersion = proc.history.version;
         shown = t;
         repaint();
     }
@@ -61,7 +62,7 @@ void Bar::paint(juce::Graphics &g)
         g.setColour(juce::Colour(0xffeae2d2));
         g.setFont(font(17.0f, true));
         if (b == B_MODE || b == B_OUTS || b == B_MAP) {   /* (the drum update's keys: the setting's name over its state) */
-            const bool lit = b == B_MODE ? proc.dawMode.load() : b == B_OUTS ? proc.splitOuts.load() : proc.gmMap.load();
+            const bool lit = b == B_MODE ? proc.dawMode.load() || proc.beat.load() : b == B_OUTS ? proc.splitOuts.load() : proc.gmMap.load();
             g.setColour(juce::Colour(0xff8f8676));
             g.setFont(font(10.5f, true));
             g.drawText(b == B_MODE ? "MODE" : b == B_OUTS ? "OUTS" : "MIDI", r.withHeight(r.getHeight() * 0.45f).translated(0, 2), juce::Justification::centred);
@@ -72,14 +73,18 @@ void Bar::paint(juce::Graphics &g)
             continue;
         }
         juce::String t = b == B_PREV ? juce::String::fromUTF8("\xe2\x97\x80") : b == B_NEXT ? juce::String::fromUTF8("\xe2\x96\xb6")
-                         : b == B_SAVE ? "SAVE" : b == B_SMALLER ? "A-" : b == B_BIGGER ? "A+" : (studio ? "PANEL" : "SEQ");
+                         : b == B_SAVE ? "SAVE" : b == B_UNDO ? "UNDO" : b == B_REDO ? "REDO" : b == B_SMALLER ? "A-" : b == B_BIGGER ? "A+" : (studio ? "PANEL" : "SEQ");
         if (b == B_STUDIO)
             g.setColour(studio ? juce::Colour(0xffe8b02a) : juce::Colour(0xffeae2d2));
+        if ((b == B_UNDO && !proc.history.canUndo()) || (b == B_REDO && !proc.history.canRedo()))
+            g.setColour(juce::Colour(0xff7a746a));
         g.drawFittedText(t, r.toNearestInt(), juce::Justification::centred, 1, 0.8f);
     }
-    g.setColour(YELLOW);
-    g.setFont(font(15.0f, true));
-    g.drawText("KIT", juce::Rectangle<float>(660, 0, 50, (float)H), juce::Justification::centredLeft);
+}
+
+juce::String Bar::tipAt(juce::Point<int> pt) const
+{
+    return box(B_UNDO).contains(pt.toFloat()) ? "BAR UNDO" : box(B_REDO).contains(pt.toFloat()) ? "BAR REDO" : "";
 }
 
 void Bar::kitMenu()
@@ -148,9 +153,11 @@ void Bar::mouseDown(const juce::MouseEvent &e)
     case B_NEXT: proc.setCurrentProgram((proc.getCurrentProgram() + 1) % n); break;
     case B_KIT: kitMenu(); break;
     case B_SAVE: saveDialog(); break;
+    case B_UNDO: proc.history.undo(); break;
+    case B_REDO: proc.history.redo(); break;
     case B_SMALLER: if (onSize) onSize(-0.1f); break;
     case B_BIGGER: if (onSize) onSize(0.1f); break;
-    case B_MODE: proc.dawMode = !proc.dawMode.load(); break;   /* DAWLESS: the sequencer plays; DAW: the notes do */
+    case B_MODE: proc.dawMode = !(proc.dawMode.load() || proc.beat.load()); proc.beat = false; break;   /* DAWLESS: the sequencer plays; DAW: the notes do */
     case B_OUTS: proc.splitOuts = !proc.splitOuts.load(); break;
     case B_MAP: proc.gmMap = !proc.gmMap.load(); break;
     case B_STUDIO: studio = !studio; repaint(); if (onStudio) onStudio(); break;
@@ -163,6 +170,7 @@ void Bar::mouseDown(const juce::MouseEvent &e)
 
 HexenkesselEditor::HexenkesselEditor(HexenkesselProcessor &p) : AudioProcessorEditor(p), proc(p), panel(p)
 {
+    setWantsKeyboardFocus(true);
     addAndMakeVisible(bar);
     addAndMakeVisible(holder);
     holder.addAndMakeVisible(panel);
@@ -212,8 +220,8 @@ HexenkesselEditor::HexenkesselEditor(HexenkesselProcessor &p) : AudioProcessorEd
     help.place(0.498f, 0.032f, 0.016f);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
-        juce::ignoreUnused(c, pt);
         swtd::Found f;
+        if (&c == &bar) { f.label = bar.tipAt(pt); return f; }
         juce::String l; f.param = hkui::Panel::tipParam(c, l); f.label = l;
         return f;
     });

@@ -4,6 +4,8 @@
 #include "SwtdHelp.h"
 
 static const swtd::TipText kTips[] = {
+    { "BAR UNDO", u8"One step back: steps, song and kit. Ctrl/Cmd + Z." },
+    { "BAR REDO", u8"And forward again. Ctrl/Cmd + Shift + Z, or Ctrl + Y." },
     { "KICK A DECAY", u8"Short = punch, long = boom." },
     { "KICK A CLICK", u8"Attack click." },
     { "KICK A SUB", u8"Extra low end." },

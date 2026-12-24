@@ -12,6 +12,8 @@
 #include "Engine.h"
 #include "SwtdRemote.h"
 #include "SwtdDrag.h"
+#include "SwtdLink.h"
+#include "../common/SwtdUndo.h"
 
 class HexenkesselProcessor : public juce::AudioProcessor
 {
@@ -73,6 +75,14 @@ public:
        output only there), the MIDI map (GM, or the old 36..45), DAWLESS (the sequencer plays) or DAW (the sequencer
        quiet: the DAW plays the drums by MIDI notes) */
     std::atomic<bool> splitOuts{false}, gmMap{true}, dawMode{false};
+    std::atomic<bool> beat{false};              /* D4WN's BEAT leads: it says when, this machine adds the steps' details (SWTD Link) */
+
+    /* UNDO | REDO: every change of a pattern, the song or the kit (message thread) */
+    swtd::History history;
+    void beforePattern(int i, const char *what);
+    void beforeRecording();     /* what gets played in, whatever pattern the song is on: one step back */
+    void beforeSong();
+    void beforeKit();
     int noteOf(int inst) const { return gmMap.load() ? hk::INST_GM[inst] : hk::INST_NOTE[inst]; }
     static BusesProperties buses();
     std::atomic<uint32_t> muteMask{0}, soloMask{0}, rollMask{0};
@@ -141,6 +151,9 @@ private:
     std::array<KeyHit, 64> hits;
 
     void handleMidi(const juce::MidiMessage &m);
+    bool hostMessage(const juce::MidiMessage &m);
+    void writeLink(juce::XmlElement &xml) const;
+    swtd::link::LateMidi waiting;                /* (notes that came while the panel was writing a pattern) */
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(HexenkesselProcessor)
