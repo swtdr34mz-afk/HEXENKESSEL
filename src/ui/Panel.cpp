@@ -7,6 +7,7 @@
 #include <cmath>
 #include <map>
 #include <tuple>
+#include "../../common/SwtdPicture.h"
 
 using namespace hk;
 using dfui::renderKnob;
@@ -1347,7 +1348,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
                                    {150, 545}, {880, 552}, {1300, 470}, {420, 330}, {760, 128}, {1150, 260}}, 77u, area.getTopLeft());
 
     /* the print, on its own layer: then rubbed thin where hands go, as screen print wears */
-    juce::Image ink(juce::Image::ARGB, bg.getWidth(), bg.getHeight(), true);
+    juce::Image ink = swtd::picture(juce::Image::ARGB, bg.getWidth(), bg.getHeight(), true);
     {
         juce::Graphics g(ink);
         g.addTransform(juce::AffineTransform::translation(-area.getX(), -area.getY()).scaled(sc));
