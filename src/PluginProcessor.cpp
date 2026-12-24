@@ -222,6 +222,8 @@ void HexenkesselProcessor::setCurrentProgram(int index)
 {
     if (index < 0 || index >= getNumPrograms())
         return;
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        beforeKit();
     currentKit = index;
     kitLoaded = kitOf(index);
     for (int p = 0; p < NKITPARAM; ++p)
@@ -296,6 +298,7 @@ int HexenkesselProcessor::saveKit(const juce::String &name)
 
 void HexenkesselProcessor::songAppend(int pattern)
 {
+    beforeSong();
     const juce::SpinLock::ScopedLockType l(patLock);
     if ((int)song.size() < 16)
         song.push_back({juce::jlimit(0, NPATTERN - 1, pattern), 1});
@@ -303,12 +306,14 @@ void HexenkesselProcessor::songAppend(int pattern)
 
 void HexenkesselProcessor::songClear()
 {
+    beforeSong();
     const juce::SpinLock::ScopedLockType l(patLock);
     song.clear();
 }
 
 void HexenkesselProcessor::songSetRepeats(int part, int repeats)
 {
+    beforeSong();
     const juce::SpinLock::ScopedLockType l(patLock);
     if (part >= 0 && part < (int)song.size())
         song[(size_t)part].repeats = juce::jlimit(1, 9, repeats);
@@ -329,6 +334,7 @@ void HexenkesselProcessor::writePattern(int i)
 
 void HexenkesselProcessor::reloadPattern(int i)
 {
+    beforePattern(juce::jlimit(0, NPATTERN - 1, i), "RELOAD");
     const juce::SpinLock::ScopedLockType l(patLock);
     i = juce::jlimit(0, NPATTERN - 1, i);
     engine->patterns[i] = saved[(size_t)i];
@@ -377,8 +383,60 @@ Pattern HexenkesselProcessor::patternCopy(int i) const
     return engine->patterns[juce::jlimit(0, NPATTERN - 1, i)];
 }
 
+void HexenkesselProcessor::beforePattern(int i, const char *what)
+{
+    history.before("pattern " + juce::String(i), what, [this, i]() -> swtd::History::Restore {
+        return [this, i, p = std::make_shared<Pattern>(patternCopy(i))] {
+            const juce::SpinLock::ScopedLockType l(patLock);
+            engine->patterns[i] = *p;
+        };
+    });
+}
+
+void HexenkesselProcessor::beforeRecording()
+{
+    history.close();
+    history.before("recording", "RECORDING", [this]() -> swtd::History::Restore {
+        auto all = std::make_shared<std::vector<Pattern>>();
+        for (int i = 0; i < NPATTERN; ++i) all->push_back(patternCopy(i));
+        return [this, all] {
+            const juce::SpinLock::ScopedLockType l(patLock);
+            for (int i = 0; i < NPATTERN; ++i) engine->patterns[i] = (*all)[(size_t)i];
+        };
+    });
+    history.close();
+}
+
+void HexenkesselProcessor::beforeSong()
+{
+    history.before("song", "SONG", [this]() -> swtd::History::Restore {
+        return [this, s = songCopy()] { const juce::SpinLock::ScopedLockType l(patLock); song = s; };
+    });
+}
+
+void HexenkesselProcessor::beforeKit()
+{
+    history.before("kit", "KIT", [this]() -> swtd::History::Restore {
+        std::vector<float> v;
+        for (int p = 0; p < NKITPARAM; ++p) v.push_back(params[p]->getValue());
+        return [this, v, k = currentKit.load(), base = kitLoaded] {
+            currentKit = k;
+            kitLoaded = base;
+            for (int p = 0; p < NKITPARAM; ++p)
+                if (params[p]->getValue() != v[(size_t)p]) {
+                    swtd::gestureBegin(params[p]);
+                    params[p]->setValueNotifyingHost(v[(size_t)p]);
+                    swtd::gestureEnd(params[p]);
+                }
+        };
+    });
+}
+
 void HexenkesselProcessor::setPattern(int i, const Pattern &p)
 {
+    i = juce::jlimit(0, NPATTERN - 1, i);
+    { const Pattern now = patternCopy(i); if (std::memcmp(&now, &p, sizeof(Pattern)) == 0) return; }
+    beforePattern(i, "STEPS");
     const juce::SpinLock::ScopedLockType l(patLock);
     engine->patterns[juce::jlimit(0, NPATTERN - 1, i)] = p;
 }
@@ -393,8 +451,89 @@ void HexenkesselProcessor::hit(int inst, float vel, bool accent)
     }
 }
 
+/* SWTD Link, for a host that leads: every pattern in use (the first 16) and the song */
+static int linkVel(const hk::Pattern &p, int t, int at)
+{
+    const int k = leadStep(p, t, at);
+    if (k < 0 || !(p.s[t][k].f & S_ON)) return 0;
+    return (p.s[t][k].f & S_ACC) || p.gacc[at % std::max(1, (int)p.master)] ? 127 : 100;
+}
+
+void HexenkesselProcessor::writeLink(juce::XmlElement &xml) const
+{
+    std::vector<swtd::link::Pattern> ps;
+    std::vector<swtd::link::Part> parts;
+    const auto sg = songCopy();
+    const bool songOn = songMode.load() && !sg.empty();
+    const int cur = stepOf(P_PATTERN, params[P_PATTERN]->getValue());
+    auto fit = [this](int i) { return i < 16 ? leadLength(patternCopy(i)) : 0; };
+    auto nameOf = [](int i) { return juce::String::charToString((juce::juce_wchar)('A' + i / 16)) + juce::String(i % 16 + 1); };
+    bool fits = true;
+    if (songOn)
+        for (auto &pt : sg) {
+            const int len = (pt.pattern < 16 ? (int)patternCopy(pt.pattern).master : 0) * juce::jmax(1, pt.repeats);
+            fits = fits && fit(pt.pattern) > 0 && len % 16 == 0;
+            swtd::link::Part q;
+            q.name = nameOf(pt.pattern); q.pattern = pt.pattern; q.bars = juce::jmax(1, len / 16);
+            parts.push_back(q);
+        }
+    else
+        fits = fit(cur) > 0;
+    if (!fits) { swtd::link::whole(xml, false); return; }      /* (a speed or a direction no grid can show: it plays itself) */
+    auto add = [&](int i) {
+        const hk::Pattern p = patternCopy(i);
+        swtd::link::Pattern q;
+        q.n = i; q.length = leadLength(p);
+        q.name = juce::String(p.name).trim();
+        if (q.name.isEmpty()) q.name = nameOf(i);
+        for (int t = 0; t < NINST; ++t) {
+            swtd::link::Row w;
+            w.note = noteOf(t);
+            for (int s = 0; s < q.length; ++s) {
+                w.steps.push_back(linkVel(p, t, s));
+                w.chance.push_back(100);
+            }
+            q.rows.push_back(w);
+        }
+        if (!p.empty() || i == cur) ps.push_back(q);
+    };
+    if (cur < 16 && fit(cur) > 0) add(cur);
+    for (int i = 0; i < 16; ++i)
+        if (i != cur && fit(i) > 0) add(i);
+    swtd::link::whole(xml, true, ps, parts);
+}
+
+/* SWTD Link: a voice of one of the patterns as the host has it now, or a pattern copied with everything in it (audio thread,
+   under the lock). Where the host's grid shows a step several times (a short track, a direction), the place that changed
+   counts, and the others follow it */
+bool HexenkesselProcessor::hostMessage(const juce::MidiMessage &m)
+{
+    int pn = 0, note = 0, len = 0;
+    juce::uint8 vel[64], prob[64];
+    const int kind = swtd::link::readHost(m, pn, note, len, vel, prob, 64);
+    if (kind == 0) return false;
+    if (kind == 3) { engine->patterns[note] = engine->patterns[pn]; return true; }
+    hk::Pattern &p = engine->patterns[pn];
+    const hk::Pattern was = p;
+    auto cls = [](int v) { return v == 0 ? 0 : v >= 114 ? 2 : 1; };
+    for (int t = 0; t < NINST; ++t)
+        if (noteOf(t) == note)
+            for (int i = 0; i < len; ++i) {
+                const int k = leadStep(was, t, i), c = cls(vel[i]);
+                if (k < 0 || c == cls(linkVel(was, t, i))) continue;
+                auto &f = p.s[t][k].f;
+                f = (uint8_t)(c == 0 ? f & ~S_ON : (f & ~S_ACC) | S_ON | (c == 2 ? S_ACC : 0));
+            }
+    return true;
+}
+
 void HexenkesselProcessor::handleMidi(const juce::MidiMessage &m)
 {
+    if (m.isSysEx()) { hostMessage(m); return; }
+    if (engine->led && m.isNoteOn())
+        for (int i = 0; i < NINST; ++i)
+            if (m.getNoteNumber() == noteOf(i) && engine->hostHit(i, m.getChannel() - 1, blockPpq))
+                return;
     if (m.isNoteOff()) {
         for (int i = 0; i < NINST; ++i)
             if (m.getNoteNumber() == noteOf(i))
@@ -487,8 +626,12 @@ void HexenkesselProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::
             if (auto q = pos->getPpqPosition())
                 hostPpq = *q, hostTells = true;
         }
+    const bool dawPlays = hostPlay && wrapperType != wrapperType_Standalone;
     if (wrapperType == wrapperType_Standalone || !followHost.load())
         hostPlay = false;
+    e.led = beat.load() && dawPlays;             /* (linked and the DAW stands: PLAY plays the own pattern, to try things) */
+    if (beat.load())
+        hostPlay = e.led;
     if (dawMode.load()) {                        /* (DAW: the sequencer quiet, the notes play the drums) */
         hostPlay = false;
         internalPlay.store(false);
@@ -563,6 +706,7 @@ void HexenkesselProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::
     if (!lock.isLocked()) {
         /* the panel is writing a pattern this instant: its steps come with the next block (none is
            lost, and a song stays where it is) */
+        waiting.keep(midi, n, t.ppq);
         Transport idle = t;
         idle.end = t.ppq;
         if (std::isnan(late) && t.playing)
@@ -591,6 +735,7 @@ void HexenkesselProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::
                 playKey(hits[(size_t)(b + i)]);
             hitFifo.finishedRead(cnt + m2);
         }
+        waiting.give(t.bpm / 60.0 / getSampleRate(), [this](const juce::MidiMessage &m, double beats) { blockPpq = beats; handleMidi(m); });
         int at = 0;
         for (const auto meta : midi) {
             int pos = juce::jlimit(0, n, meta.samplePosition);
@@ -664,7 +809,7 @@ void HexenkesselProcessor::getStateInformation(juce::MemoryBlock &destData)
     xml->setAttribute("kit", currentKit.load());
     xml->setAttribute("outs", splitOuts.load() ? "SPLIT" : "MIX");
     xml->setAttribute("midimap", gmMap.load() ? "GM" : "OLD");
-    xml->setAttribute("mode", dawMode.load() ? "DAW" : "DAWLESS");
+    xml->setAttribute("mode", beat.load() ? "BEAT" : dawMode.load() ? "DAW" : "DAWLESS");
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("seq", seqOpen.load() ? 1 : 0);
     xml->setAttribute("uiScaleSet", uiScaleSet.load());
@@ -678,9 +823,9 @@ void HexenkesselProcessor::getStateInformation(juce::MemoryBlock &destData)
             v.params = swtd::link::knobs(*this, juce::StringArray::fromTokens(words[i], " ", ""));
             vs.push_back(v);
         }
-        swtd::link::write(*xml, vs, "mode", "DAW");
+        swtd::link::write(*xml, vs, "mode", "BEAT");
         swtd::link::seqView(*xml, "seq", "1");
-        
+        writeLink(*xml);
     }
     copyXmlToBinary(*xml, destData);
 }
@@ -741,6 +886,9 @@ void HexenkesselProcessor::setStateInformation(const void *data, int sizeInBytes
     splitOuts = xml->getStringAttribute("outs", "MIX") == "SPLIT";
     gmMap = xml->getStringAttribute("midimap", "OLD") == "GM";   /* (a project from before keeps the old map) */
     dawMode = xml->getStringAttribute("mode", "DAWLESS") == "DAW";
+    beat = xml->getStringAttribute("mode") == "BEAT";
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        history.clear();
     for (auto *a : {"outs", "midimap", "mode"})
         xml->removeAttribute(a);
     apvts.replaceState(juce::ValueTree::fromXml(*xml));

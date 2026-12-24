@@ -1271,6 +1271,8 @@ void Panel::build()
             say(proc.unquantized.load() ? "UNQ" : "QNT");
             return;
         }
+        if (!proc.recording.load())
+            proc.beforeRecording();
         proc.recording = !proc.recording.load();
         if (proc.recording.load() && fn == F_NONE)
             fn = F_TAP;

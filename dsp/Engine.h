@@ -10,6 +10,7 @@
 #include <vector>
 #include "Voices.h"
 #include "Pattern.h"
+#include "../common/SwtdLead.h"
 #include "Fx.h"
 
 namespace hk
@@ -49,6 +50,10 @@ public:
     void rebase(double beats);
     /* render n samples (stereo, or mono into L) with the clock at t */
     void process(float *L, float *R, int n, const Transport &t);
+    /* A HOST LEADS (D4WN's BEAT, SWTD Link): it says with a note when a step of a pattern plays; the ratchets, odds, locks,
+       accents, shift and shuffle come from here. beats: the note's place in the song. false: no hit there */
+    bool led = false;
+    bool hostHit(int inst, int pattern, double beats);
     /* OUTS: a drum's own output (mono, after VOLUME), or null; sepOnly: those drums leave the main mix (SPLIT);
        sepAt: where in sep[] this process call starts */
     float *sep[NINST] = {};
@@ -125,6 +130,8 @@ private:
     static constexpr int MAXEV = 1024;
     Ev ev[MAXEV];
     int nev = 0;
+    swtd::LeadGrid grid;
+    swtd::LeadQueue<Hit> due;
     int active = 0;
     bool wasPlaying = false, running = false;
     double lastSwitch = -1.0, posNow = 0.0, rollCtr = 0.0;
@@ -144,4 +151,9 @@ private:
 
 /* a track's step index at its j-th step since the master cycle began (its direction; RND: from the seed) */
 int trackIndex(const Track &t, long long j, long long cycle, int track);
+/* for a host that shows a pattern as a grid of sixteenths: how many until everything is round, in whole bars (0: longer than
+ * 64, or a track that no grid can show - its speed, its direction random), and the step a track is on at one of them (-1:
+ * between two steps). j: the track's own count since its last start */
+int leadLength(const Pattern &p);
+int leadStep(const Pattern &p, int track, int at, long long *j = nullptr);
 } // namespace hk

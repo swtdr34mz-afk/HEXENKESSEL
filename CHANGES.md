@@ -10,6 +10,11 @@ Discord post follow.
 - Windows: the open window needs less CPU while knobs move, by automation or MIDI. It looks the same as before. <!-- no-announce -->
 - While you drag the window's corner one picture is stretched, and drawn sharp again the moment you stop. <!-- no-announce -->
 
+## 1.9
+- UNDO and REDO in the top bar, for steps, song and kit (Ctrl/Cmd + Z, with Shift to go forward). <!-- no-announce -->
+- In D4WN, BEAT shows the pattern and plays your song: the machine adds its accents, ratchets, odds, locks, shift and shuffle. <!-- no-announce -->
+- Fix: a note that came just while you edited the pattern is played, not lost. <!-- no-announce -->
+
 ## 1.8
 - The toggle switches are rebuilt as real 3D models: up, down and middle now read at a glance. <!-- no-announce -->
 

@@ -50,15 +50,17 @@ public:
     std::function<void(float)> onSize;           /* A- / A+ */
     std::function<void()> onStudio;              /* PANEL / STUDIO */
     bool studio = false;
+    juce::String tipAt(juce::Point<int> pt) const;
 
 private:
-    enum { B_PREV, B_NEXT, B_KIT, B_SAVE, B_SMALLER, B_BIGGER, B_MODE, B_OUTS, B_MAP, B_STUDIO, NB };
+    enum { B_PREV, B_NEXT, B_KIT, B_SAVE, B_SMALLER, B_BIGGER, B_MODE, B_OUTS, B_MAP, B_STUDIO, B_UNDO, B_REDO, NB };
     juce::Rectangle<float> box(int b) const;
     void timerCallback() override;
     void kitMenu();
     void saveDialog();
     HexenkesselProcessor &proc;
     juce::String shown;
+    int seenVersion = -1;
     std::unique_ptr<juce::AlertWindow> dialog;
     std::unique_ptr<juce::Component> phone;
     std::unique_ptr<swtd::drag::Key> dragWav, dragMidi;
@@ -72,6 +74,7 @@ public:
     ~HexenkesselEditor() override;
     void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff0d0c0a)); }
     void resized() override;
+    bool keyPressed(const juce::KeyPress &k) override { return proc.history.key(k); }
     hkui::Panel &getPanel() { return panel; }
     hkui::Studio &getStudio() { return studio; }
     szoom::Driver &getZoom() { return *zoom; }
