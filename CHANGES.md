@@ -7,6 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- UNDO and REDO in the top bar, for steps, song and kit (Ctrl/Cmd + Z, with Shift to go forward). [minor] <!-- no-announce -->
+- In D4WN, BEAT shows the pattern and plays your song: the machine adds its accents, ratchets, odds, locks, shift and shuffle. <!-- no-announce -->
+- Fix: a note that came just while you edited the pattern is played, not lost. <!-- no-announce -->
 
 ## 1.8
 - The toggle switches are rebuilt as real 3D models: up, down and middle now read at a glance. <!-- no-announce -->

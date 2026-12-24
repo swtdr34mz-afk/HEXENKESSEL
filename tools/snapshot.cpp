@@ -10,6 +10,8 @@
 #include "ui/Render.h"
 
 #include "clocktest.h"
+#include "../common/tools/link_test.h"
+#include "../common/tools/undo_test.h"
 
 /* the sequencer on a DAW's clock and on its own: every step once, a pattern change on its beat */
 static int clockTest()
@@ -32,11 +34,39 @@ static int clockTest()
     }, true, true);
 }
 
+/* SWTD Link: led by a host = alone; UNDO | REDO */
+static int linkTest()
+{
+    auto make = [](int blk) -> std::unique_ptr<juce::AudioProcessor> {
+        auto p = std::make_unique<HexenkesselProcessor>();
+        p->setPlayConfigDetails(0, p->getTotalNumOutputChannels(), 48000.0, blk);
+        p->prepareToPlay(48000.0, blk);
+        p->param(hk::P_PATTERN)->setValueNotifyingHost(0.0f);
+        hk::Pattern a;
+        for (int s = 0; s < 16; s += 4) a.s[0][s].f = hk::S_ON;
+        a.s[0][10].f = hk::S_ON; a.s[0][10].rep = 3;
+        a.s[3][4].f = a.s[3][12].f = a.s[3][13].f = hk::S_ON; a.s[3][12].odds = 4; a.s[3][13].odds = 10; a.s[3][4].shift = 30;
+        a.t[3].shuffle = 4; a.s[3][13].lk[0] = 200;
+        a.t[4].len = 6; a.t[4].dir = hk::DIR_PP; a.s[4][0].f = a.s[4][3].f = hk::S_ON;
+        a.t[7].scale = 2; a.s[7][1].f = a.s[7][6].f = hk::S_ON; a.s[7][6].rep = 4;       /* half speed */
+        a.t[8].scale = 0; a.s[8][0].f = a.s[8][1].f = hk::S_ON; a.s[8][1].rep = 8; a.t[8].shuffle = 0;     /* 1/8 speed */
+        a.gacc[8] = true;
+        p->setPattern(0, a);
+        return p;
+    };
+    linktest::Machine m{make, [](juce::AudioProcessor &p, int i) { return static_cast<HexenkesselProcessor &>(p).firedNum(i); }, hk::NINST, "BEAT"};
+    int fails = linktest::run(m);
+    auto ap = make(512);
+    auto &p = static_cast<HexenkesselProcessor &>(*ap);
+    return fails + undotest::run(p.history, p, [&](int s) { auto x = p.patternCopy(2); x.s[0][s].f ^= hk::S_ON; p.setPattern(2, x); },
+                                 [&](int s) { return (p.patternCopy(2).s[0][s].f & hk::S_ON) != 0; });
+}
+
 int main(int argc, char **argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
     if (std::getenv("SEQTEST") != nullptr)
-        return clockTest();
+        return clockTest() + linkTest();
     juce::String out = argc > 1 ? argv[1] : "shot.png";
     /* HK_STUDIO (the picture of the STUDIO view): only for the last window, the tests below click the panel */
     const juce::String studioEnv = juce::SystemStats::getEnvironmentVariable("HK_STUDIO", {});

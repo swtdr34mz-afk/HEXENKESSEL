@@ -289,6 +289,73 @@ void Engine::collect(const Pattern &pat, double from, double to, const Span &b0)
     }
 }
 
+int leadStep(const Pattern &p, int tr, int at, long long *jOut)
+{
+    const Track &tk = p.t[tr];
+    const int per = std::max(1, (int)std::lround(1.0 / SCALE_SPEED[hkClamp((int)tk.scale, 0, NSCALE - 1)])), u = at % std::max(1, (int)p.master);
+    if (u % per != 0)
+        return -1;
+    const long long j = u / per;
+    if (jOut)
+        *jOut = j;
+    return trackIndex(tk, j, 0, tr);
+}
+
+int leadLength(const Pattern &p)
+{
+    for (int t = 0; t < NINST; ++t) {
+        const double per = 1.0 / SCALE_SPEED[hkClamp((int)p.t[t].scale, 0, NSCALE - 1)];
+        bool any = false;
+        for (auto &x : p.s[t])
+            any = any || (x.f & S_ON);
+        if (any && (per < 0.999 || std::fabs(per - std::round(per)) > 1e-6 || p.t[t].dir == DIR_RND))
+            return 0;
+    }
+    return swtd::leadRound(16, std::max(1, (int)p.master));
+}
+
+/* (the steps are collect()'s, one at a time: what is said there of odds, shuffle and accent holds here) */
+bool Engine::hostHit(int tr, int pattern, double beats)
+{
+    if (tr < 0 || tr >= NINST || pattern < 0 || pattern >= NPATTERN)
+        return false;
+    const Pattern &pat = patterns[pattern];
+    const int all = std::max(16, leadLength(pat));
+    const int pos = grid.place(pattern, all, beats, [&](int k) { const int i = leadStep(pat, tr, k); return i >= 0 && (pat.s[tr][i].f & S_ON); });
+    if (pos < 0)
+        return false;
+    active = pattern;
+    const Track &tk = pat.t[tr];
+    long long j = 0;
+    const Step &st = pat.s[tr][leadStep(pat, tr, pos, &j)];
+    const long k16 = swtd::LeadGrid::sixteenth(beats);
+    const double d = SIXTEENTH / SCALE_SPEED[hkClamp((int)tk.scale, 0, NSCALE - 1)], Mb = std::max(1, (int)pat.master) * SIXTEENTH;
+    const long long per = (long long)std::ceil(Mb / d - 1e-9);
+    const long long c = (long long)std::floor((double)(k16 - grid.shift[pattern & 15]) * SIXTEENTH / Mb + 1e-9);
+    if (st.odds >= 1 && st.odds <= 7) {
+        if (posModL((c * per + j) / std::max(1, (int)tk.len), 8) >= st.odds)
+            return true;
+    } else if (st.odds >= 8) {
+        static const float CH[5] = {0.10f, 0.25f, 0.50f, 0.75f, 0.90f};
+        if (hash01(c * per + j, tr, 0x0DD5u) >= CH[st.odds - 8])
+            return true;
+    }
+    double base = (double)k16 * SIXTEENTH + std::max(0, (int)st.shift) / 100.0 * d;    /* (early is not possible: the note is the earliest moment) */
+    if (j & 1)
+        base += std::max((double)tk.shuffle / 7.0 * 0.5, ((double)swingOf(par[P_SWING]) - 0.5) * 2.0) * d;
+    const int b = pos % std::max(1, (int)pat.master), r = hkClamp((int)st.rep, 1, 8);
+    const bool acc = (st.f & S_ACC) || pat.gacc[b];
+    for (int k = 0; k < r; ++k) {
+        Hit h;
+        h.vel = k ? 0.82f : 1.0f;
+        h.accent = acc && k == 0;
+        for (int q = 0; q < NLOCK; ++q)
+            h.lk[q] = st.lk[q];
+        due.push(base + (double)k * d / (double)r, tr, h);
+    }
+    return true;
+}
+
 /* a stretch of the block: the pattern playing, and at its master end the next one (the one chosen, the song's next) */
 void Engine::sequence(double from, double to, const Span &b)
 {
@@ -458,10 +525,17 @@ void Engine::process(float *L, float *R, int n, const Transport &t)
             songCount = 0;
             lapped = false;
             songEnded.store(false);
-            active = song ? hkClamp(live.songPat[0], 0, NPATTERN - 1) : stepOf(P_PATTERN, par[P_PATTERN]);
+            if (!led)                /* (led: the first note has said which) */
+                active = song ? hkClamp(live.songPat[0], 0, NPATTERN - 1) : stepOf(P_PATTERN, par[P_PATTERN]);
             lastSwitch = std::floor(ppq0 / SIXTEENTH + 1e-9) * SIXTEENTH;
         }
-        sequence(ppq0, end, {ppq0, spb, 0.0, n});
+        if (led)
+            due.take(end, [&](double at, int inst, const Hit &h) {
+                if (nev < MAXEV && !((live.roll >> inst) & 1u))
+                    ev[nev++] = {sampleOf(std::max(at, ppq0), ppq0, spb, n), (uint8_t)inst, h};
+            }, 7.0);                 /* (a step at 1/8 speed lasts two beats) */
+        else
+            sequence(ppq0, end, {ppq0, spb, 0.0, n});
         /* ROLL: the rolled voices on its grid */
         if (live.roll) {
             const double rb = live.rollBeats;
@@ -485,8 +559,9 @@ void Engine::process(float *L, float *R, int n, const Transport &t)
         posNow = ppq0;
         const Pattern &pat = patterns[active];
         const double Mb = std::max(1, (int)pat.master) * SIXTEENTH;
-        const long long c = (long long)std::floor(ppq0 / Mb + 1e-9);
-        const double u = ppq0 - (double)c * Mb;
+        const double here = led ? ppq0 - grid.shift[active & 15] * SIXTEENTH : ppq0;      /* (the host's clip may have been moved) */
+        const long long c = (long long)std::floor(here / Mb + 1e-9);
+        const double u = here - (double)c * Mb;
         masterNow.store((int)std::floor(u / SIXTEENTH + 1e-9));
         for (int tr = 0; tr < NINST; ++tr) {
             const double d = SIXTEENTH / SCALE_SPEED[hkClamp((int)pat.t[tr].scale, 0, NSCALE - 1)];
@@ -518,6 +593,8 @@ void Engine::process(float *L, float *R, int n, const Transport &t)
         }
     }
     lastRoll = live.roll;
+    if (!t.playing || !led)
+        due.clear();
     wasPlaying = t.playing;
 
     /* the events in time order (an insertion sort: few) */
