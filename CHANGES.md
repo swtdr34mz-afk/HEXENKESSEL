@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- In D4WN: patterns BEAT can't show (triplets, a speed of their own, random steps) are safe now. BEAT could take one for an empty pattern and write over it <!-- no-announce -->
+- In D4WN: every clip in BEAT can get a pattern of its own. The factory patterns counted as used, so there was hardly one left. Those you changed, play or have in the song stay as they are <!-- no-announce -->
 
 ## 2.0
 - Windows: the open window needs less CPU while knobs move, by automation or MIDI. It looks the same as before. <!-- no-announce -->

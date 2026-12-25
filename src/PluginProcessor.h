@@ -153,6 +153,9 @@ private:
     void handleMidi(const juce::MidiMessage &m);
     bool hostMessage(const juce::MidiMessage &m);
     void writeLink(juce::XmlElement &xml) const;
+    std::vector<hk::Pattern> factory;            /* bank 1 as it came: untouched and not used by the song or a host, it is free for one */
+    std::atomic<juce::uint32> hostUses{0};       /* the patterns a host has played or written (bit 0: A1) */
+    bool freeForHost(int i, const hk::Pattern &now, const std::vector<Part> &sg) const;
     swtd::link::LateMidi waiting;                /* (notes that came while the panel was writing a pattern) */
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 

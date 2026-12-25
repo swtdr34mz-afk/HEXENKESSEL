@@ -156,6 +156,7 @@ HexenkesselProcessor::HexenkesselProcessor()
         m.store(0.0f);
     engine->prepare(48000.0f);
     loadFactoryPatterns(engine->patterns);
+    factory.assign(engine->patterns, engine->patterns + 16);
     for (int i = 0; i < NPATTERN; ++i)
         saved[(size_t)i] = engine->patterns[i];
     loadUserKits();
@@ -459,6 +460,24 @@ static int linkVel(const hk::Pattern &p, int t, int at)
     return (p.s[t][k].f & S_ACC) || p.gacc[at % std::max(1, (int)p.master)] ? 127 : 100;
 }
 
+static bool same(const hk::Pattern &a, const hk::Pattern &b)
+{
+    if (a.master != b.master || std::strncmp(a.name, b.name, sizeof(a.name)) != 0) return false;
+    for (int s = 0; s < MAXSTEP; ++s) if (a.gacc[s] != b.gacc[s]) return false;
+    for (int t = 0; t < NINST; ++t) {
+        if (std::memcmp(&a.t[t], &b.t[t], sizeof(a.t[t])) != 0 || std::memcmp(a.s[t], b.s[t], sizeof(a.s[t])) != 0) return false;     /* (bytes only, no gaps) */
+    }
+    return true;
+}
+
+/* a factory pattern nobody has touched counts as free: all 16 are full, else no clip in the host could get one of its own */
+bool HexenkesselProcessor::freeForHost(int i, const hk::Pattern &now, const std::vector<Part> &sg) const
+{
+    if (i == stepOf(P_PATTERN, params[P_PATTERN]->getValue()) || (hostUses.load() >> i & 1u)) return false;
+    for (auto &p : sg) if (p.pattern == i) return false;
+    return same(now, factory[(size_t)i]);
+}
+
 void HexenkesselProcessor::writeLink(juce::XmlElement &xml) const
 {
     std::vector<swtd::link::Pattern> ps;
@@ -498,9 +517,14 @@ void HexenkesselProcessor::writeLink(juce::XmlElement &xml) const
         if (!p.empty() || i == cur) ps.push_back(q);
     };
     if (cur < 16 && fit(cur) > 0) add(cur);
-    for (int i = 0; i < 16; ++i)
-        if (i != cur && fit(i) > 0) add(i);
+    std::vector<int> taken;
+    for (int i = 0; i < 16; ++i) {
+        if (i != cur && freeForHost(i, patternCopy(i), sg)) continue;
+        if (fit(i) == 0) taken.push_back(i);                   /* (no grid can show it: a host must not write over it) */
+        else if (i != cur) add(i);
+    }
     swtd::link::whole(xml, true, ps, parts);
+    swtd::link::taken(xml, taken);
 }
 
 /* SWTD Link: a voice of one of the patterns as the host has it now, or a pattern copied with everything in it (audio thread,
@@ -512,8 +536,10 @@ bool HexenkesselProcessor::hostMessage(const juce::MidiMessage &m)
     juce::uint8 vel[64], prob[64];
     const int kind = swtd::link::readHost(m, pn, note, len, vel, prob, 64);
     if (kind == 0) return false;
-    if (kind == 3) { engine->patterns[note] = engine->patterns[pn]; return true; }
+    if (kind == 3) { engine->patterns[note] = engine->patterns[pn]; hostUses.fetch_or(1u << pn | 1u << note); return true; }
     hk::Pattern &p = engine->patterns[pn];
+    if (freeForHost(pn, p, song)) p.clear();                   /* (the host took it for an empty one) */
+    hostUses.fetch_or(1u << pn);
     const hk::Pattern was = p;
     auto cls = [](int v) { return v == 0 ? 0 : v >= 114 ? 2 : 1; };
     for (int t = 0; t < NINST; ++t)
@@ -532,8 +558,10 @@ void HexenkesselProcessor::handleMidi(const juce::MidiMessage &m)
     if (m.isSysEx()) { hostMessage(m); return; }
     if (engine->led && m.isNoteOn())
         for (int i = 0; i < NINST; ++i)
-            if (m.getNoteNumber() == noteOf(i) && engine->hostHit(i, m.getChannel() - 1, blockPpq))
+            if (m.getNoteNumber() == noteOf(i) && engine->hostHit(i, m.getChannel() - 1, blockPpq)) {
+                hostUses.fetch_or(1u << (m.getChannel() - 1));
                 return;
+            }
     if (m.isNoteOff()) {
         for (int i = 0; i < NINST; ++i)
             if (m.getNoteNumber() == noteOf(i))
@@ -807,6 +835,7 @@ void HexenkesselProcessor::getStateInformation(juce::MemoryBlock &destData)
     xml->setAttribute("songStop", songStop.load());
     xml->setAttribute("ownTempo", ownTempo.load());
     xml->setAttribute("kit", currentKit.load());
+    xml->setAttribute("hostUses", (int)hostUses.load());
     xml->setAttribute("outs", splitOuts.load() ? "SPLIT" : "MIX");
     xml->setAttribute("midimap", gmMap.load() ? "GM" : "OLD");
     xml->setAttribute("mode", beat.load() ? "BEAT" : dawMode.load() ? "DAW" : "DAWLESS");
@@ -887,9 +916,10 @@ void HexenkesselProcessor::setStateInformation(const void *data, int sizeInBytes
     gmMap = xml->getStringAttribute("midimap", "OLD") == "GM";   /* (a project from before keeps the old map) */
     dawMode = xml->getStringAttribute("mode", "DAWLESS") == "DAW";
     beat = xml->getStringAttribute("mode") == "BEAT";
+    hostUses = xml->hasAttribute("hostUses") ? (juce::uint32)xml->getIntAttribute("hostUses") : beat.load() ? 0xffffu : 0u;   /* (a song from before: all are the host's) */
     if (juce::MessageManager::existsAndIsCurrentThread())
         history.clear();
-    for (auto *a : {"outs", "midimap", "mode"})
+    for (auto *a : {"hostUses", "outs", "midimap", "mode"})
         xml->removeAttribute(a);
     apvts.replaceState(juce::ValueTree::fromXml(*xml));
     /* every parameter set to the value the project saved - also where the tree did not change (a switch the host

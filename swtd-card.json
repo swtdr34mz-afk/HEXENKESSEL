@@ -1,0 +1,26 @@
+{
+  "swtdCard": 1,
+  "plugin": "HEXENKESSEL",
+  "shelf": "DRUM",
+  "kind": "drums",
+  "tile": {
+    "code": "HXK",
+    "name": "HEXEN KESSEL",
+    "body": "#1a1a1a",
+    "accent": "#ffd400",
+    "steps": "#7dff6b"
+  },
+  "pitch": "none",
+  "beat": true,
+  "tip": {
+    "roles": [
+      "drums",
+      "weird"
+    ],
+    "genres": [
+      "weird",
+      "techno"
+    ],
+    "text": "HEXENKESSEL for metallic, odd drums."
+  }
+}
